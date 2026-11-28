@@ -1,7 +1,7 @@
 # 新奇日报 / ZhihuPaper
 
 <p align="center">
-  <img src="ic_launcher-web.png" width="128" alt="新奇日报应用图标 / ZhihuPaper app icon">
+  <img src="ic_launcher-web.png" width="128" height="128" alt="新奇日报，蓝底白色红山玉龙，长鬣像翻起的书页 / ZhihuPaper, a white Hongshan jade dragon on blue with a mane shaped like a turning page">
 </p>
 
 <p align="center">

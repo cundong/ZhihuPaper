@@ -126,12 +126,6 @@
         <item name="cornerSize">28dp</item>
     </style>
 
-    <!-- Rounded thumbnail inside the news card. -->
-    <style name="Zhihu.ShapeAppearance.Thumbnail" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">14dp</item>
-    </style>
-
     <!-- Overlay applied to the transparent toolbar on the news detail page so its
          icons stay light against the article hero image. -->
     <style name="Zhihu.ThemeOverlay.Toolbar.Transparent" parent="ThemeOverlay.Material3.Dark">

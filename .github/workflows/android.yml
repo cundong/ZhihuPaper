@@ -22,7 +22,8 @@ jobs:
           java-version-file: .java-version
           cache: gradle
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
       - name: Build, test and lint (no release credentials)
         run: ./scripts/verify-ci.sh
       - name: Upload verification reports

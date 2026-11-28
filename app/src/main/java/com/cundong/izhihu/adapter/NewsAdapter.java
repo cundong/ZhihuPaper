@@ -9,15 +9,19 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.drawable.Drawable;
 import androidx.preference.PreferenceManager;
 import androidx.core.content.ContextCompat;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.bumptech.glide.request.RequestOptions;
@@ -45,12 +49,23 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 	// tag
 	private static final int TYPE_2 = 2;
 
+	private static final ViewOutlineProvider THUMBNAIL_OUTLINE = new ViewOutlineProvider() {
+		@Override
+		public void getOutline(View view, Outline outline) {
+			float radius = view.getResources().getDimension(R.dimen.news_thumbnail_corner_radius);
+			outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+		}
+	};
+	private static final DrawableTransitionOptions FAVORITE_THUMBNAIL_TRANSITION =
+			DrawableTransitionOptions.withCrossFade(500);
+
 	private int titleColorNorId, titleReadColorId, listItemDefaultImageId;
 
 	// 是否当前为收藏夹Adapter
 	private boolean mFavoriteFalg = false;
 
 	private RequestOptions mRequestOptions = null;
+	private final SharedPreferences mPreferences;
 
 	/** Selection is keyed by story identity, never by a mutable filtered-list position. */
 	private final Set<Long> mSelectedItemIds = new HashSet<Long>();
@@ -58,6 +73,7 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 	public NewsAdapter(Context context, ArrayList<NewsEntity> list) {
 		super(context, list);
 
+		mPreferences = PreferenceManager.getDefaultSharedPreferences(context);
 		initStyle();
 	}
 
@@ -65,9 +81,7 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 		Resources.Theme theme = mContext.getTheme();
 		TypedArray typedArray = null;
 
-		SharedPreferences mPerferences = PreferenceManager.getDefaultSharedPreferences(mContext);
-
-		if (mPerferences.getBoolean("dark_theme?", false)) {
+		if (mPreferences.getBoolean("dark_theme?", false)) {
 			typedArray = theme.obtainStyledAttributes(R.style.Theme_Daily_AppTheme_Dark, new int[] { R.attr.listItemTextNorColor, R.attr.listItemTextReadColor, R.attr.listItemDefaultImage });
 		} else {
 			typedArray = theme.obtainStyledAttributes(R.style.Theme_Daily_AppTheme_Light, new int[] { R.attr.listItemTextNorColor, R.attr.listItemTextReadColor, R.attr.listItemDefaultImage });
@@ -129,7 +143,7 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 
 	@Override
 	public boolean isEnabled(int position) {
-		return getItemViewType(position) != TYPE_2;
+		return !mDataList.get(position).isTag;
 	}
 
 	@Override
@@ -148,17 +162,16 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 
 		if (newsEntity.isTag) {
 			return TYPE_2;
-		} else {
-			if (NetWorkHelper.isMobile(mContext) && PreferenceManager.getDefaultSharedPreferences(mContext).getBoolean("noimage_nowifi?", false)) {
-				return TYPE_1;
-			} else {
-				if (!ListUtils.isEmpty(newsEntity.images)) {
-					return TYPE_0;
-				} else {
-					return TYPE_1;
-				}
-			}
 		}
+		if (ListUtils.isEmpty(newsEntity.images)) {
+			return TYPE_1;
+		}
+		// ListView asks for the row type repeatedly during scroll. Only query
+		// the active network when it can change which layout we use.
+		if (mPreferences.getBoolean("noimage_nowifi?", false) && NetWorkHelper.isMobile(mContext)) {
+			return TYPE_1;
+		}
+		return TYPE_0;
 	}
 
 	@Override
@@ -190,6 +203,9 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 			if (convertView == null) {
 				convertView = LayoutInflater.from(mContext).inflate(getItemResourceId(type), parent, false);
 				holder0 = new ViewHolder(convertView);
+				ImageView thumbnail = holder0.getView(R.id.list_item_image);
+				thumbnail.setOutlineProvider(THUMBNAIL_OUTLINE);
+				thumbnail.setClipToOutline(true);
 				convertView.setTag(holder0);
 			} else {
 				holder0 = (ViewHolder) convertView.getTag();
@@ -244,15 +260,14 @@ public class NewsAdapter extends MultiViewTypeBaseAdapter<NewsEntity> {
 			}
 			applyReadingAccessibility(convertView, newsTitleView, newsEntity);
 
-			newsImageView.setVisibility(View.VISIBLE);
-			// 原实现用 AnimateFirstDisplayListener + FadeInBitmapDisplayer 做首次淡入，
-			// 并自行维护一个永不清理的 displayedImages 列表（内存泄漏）。Glide 的
-			// crossFade 过渡内置了同样的效果，且缓存命中时自动跳过动画。
-			Glide.with(mContext)
+			RequestBuilder<Drawable> thumbnail = Glide.with(mContext)
 					.load(newsEntity.images.get(0))
-					.apply(mRequestOptions)
-					.transition(DrawableTransitionOptions.withCrossFade(500))
-					.into(newsImageView);
+					.apply(mRequestOptions);
+			// Avoid animating each arriving thumbnail while scrolling the daily feed.
+			if (mFavoriteFalg) {
+				thumbnail.transition(FAVORITE_THUMBNAIL_TRANSITION);
+			}
+			thumbnail.into(newsImageView);
 
 			convertView.setBackgroundColor(mSelectedItemIds.contains(newsEntity.id)
 					? ContextCompat.getColor(mContext, R.color.listview_multi_sel_bg) : Color.TRANSPARENT);

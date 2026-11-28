@@ -65,7 +65,10 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		View view = inflater.inflate(R.layout.fragment_main, container, false);
 		
 		mPullToRefreshLayout = (SwipeRefreshLayout) view.findViewById(R.id.ptr_layout);
-		mListView = (ListView) view.findViewById(R.id.list);
+		ListView listView = view.findViewById(R.id.list);
+		mListView = listView;
+		// The refresh layout's direct child also contains the loading and empty states.
+		mPullToRefreshLayout.setOnChildScrollUpCallback((layout, child) -> listView.canScrollList(-1));
 		mListView.setOnItemClickListener(this);
 		mProgressBar = (ProgressBar) view.findViewById(R.id.progress);
 		mEmptyContainer = view.findViewById(R.id.empty_container);
