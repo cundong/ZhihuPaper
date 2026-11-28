@@ -10,7 +10,7 @@ function img_replace_by_url(url) {
 	for(var i=0;i<objs.length;i++) {
 		var imgSrc = objs[i].getAttribute("src_link");     
 		var imgOriSrc = objs[i].getAttribute("ori_link");  
-		if(imgOriSrc == url) {  
+		if (imgOriSrc === url && objs[i].naturalWidth === 0) {
    			objs[i].setAttribute("src",imgSrc);
 		}	
 	}

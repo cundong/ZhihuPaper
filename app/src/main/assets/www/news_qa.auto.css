@@ -753,35 +753,3 @@ a.origin-source:link .text {
 .night .origin-source.with-link:before {
   border-color: transparent transparent transparent #666;
 }
-
-/* Editorial reading surface: warm paper, measured rhythm, muted blue links. */
-body {
-  background: #f6f3ec;
-  color: #2b2924;
-  font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
-}
-.main-wrap { max-width: 720px; }
-.content-wrap {
-  background: #fffefa;
-  border-radius: 22px 22px 0 0;
-  margin-top: -16px;
-}
-.headline { border-bottom-color: #e7e0d5; }
-.headline-title, .headline-background .heading-content, .question-title { color: #292720; }
-.content {
-  color: #403d36;
-  font-size: 17px;
-  line-height: 1.95em;
-  margin-top: 12px;
-}
-.content a { color: #2d638b; }
-.content img { border-radius: 14px; margin: 18px 0; }
-.question { padding-left: 22px !important; padding-right: 22px !important; }
-.question + .question, .answer + .answer { border-top-color: #e7e0d5; }
-blockquote { border-left-color: #9db8ca; color: #686259; }
-.footer { color: #928a7e; }
-.night { background: #1b1a17; color: #e8e2d8; }
-.night .content-wrap { background: #201e1a; }
-.night .content { color: #e8e2d8; }
-.night .headline-title, .night .headline-background .heading-content, .night .question-title { color: #f1eadf; }
-.night .question + .question, .night .answer + .answer { border-top-color: #4c473e; }

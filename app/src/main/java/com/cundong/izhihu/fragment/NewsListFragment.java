@@ -1,10 +1,13 @@
 package com.cundong.izhihu.fragment;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.text.TextUtils;
@@ -35,6 +38,7 @@ import com.cundong.izhihu.task.GetLatestNewsTask;
 import com.cundong.izhihu.task.BackgroundTask;
 import com.cundong.izhihu.util.ListUtils;
 import com.cundong.izhihu.util.ReadingQueue;
+import com.cundong.izhihu.util.FeedImagePolicy;
 import com.cundong.izhihu.util.ZhihuUtils;
 
 public class NewsListFragment extends BaseFragment implements ResponseListener, OnItemClickListener {
@@ -44,14 +48,14 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 	private ProgressBar mProgressBar;
 	private NewsAdapter mAdapter = null;
 	
-	private ArrayList<NewsEntity> mNewsList = null;
-	
-	//上次listView滚动到最下方时，itemId
-	private int mListViewPreLast = 0;
-	private String mCurrentDate = null;
+	private FeedCarousel carousel;
+	private boolean mayFetchImages;
+	private List<NewsEntity> covers = Collections.emptyList();
+	private final NewsFeed mFeed = new NewsFeed();
 	private LoadCacheNewsTask mCacheTask;
 	private GetLatestNewsTask mLatestTask;
 	private GetMoreNewsTask mMoreTask;
+	private long pageRetryAfter;
 	
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -87,7 +91,18 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 	@Override
 	public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
-		startCacheLoad();
+		carousel = new FeedCarousel(view.getContext(), story -> openStory(story, covers));
+		mListView.addHeaderView(carousel, null, false);
+		FeedImagePolicy.get(view.getContext()).observe(getViewLifecycleOwner(), allowed -> {
+			mayFetchImages = allowed;
+			bindCovers();
+		});
+		bindCovers();
+		if (mFeed.rows.isEmpty()) {
+			startCacheLoad();
+		} else {
+			setAdapter(mFeed.rows);
+		}
 		startLatestLoad();
 
 		mListView.setOnScrollListener(new OnScrollListener() {
@@ -96,21 +111,13 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 			public void onScroll(AbsListView view, int firstVisibleItem,
 					int visibleItemCount, int totalItemCount) {
 				
-				final int lastItem = firstVisibleItem + visibleItemCount;
-				
-				if (totalItemCount > 0 && lastItem == totalItemCount
-						&& !TextUtils.isEmpty(mCurrentDate)) {
-					if (mListViewPreLast != lastItem) { // to avoid multiple calls for
-						String requestedDate = ZhihuUtils.getBeforeDate(mCurrentDate);
-						if (mMoreTask == null
-								|| mMoreTask.getStatus() == BackgroundTask.Status.FINISHED) {
-							mMoreTask = trackViewTask(new GetMoreNewsTask(requireContext(), null));
-							mMoreTask.executeOnExecutor(
-									BackgroundTask.THREAD_POOL_EXECUTOR, requestedDate);
-						}
-						
-						mListViewPreLast = lastItem;
-					}
+				int remaining = totalItemCount - firstVisibleItem - visibleItemCount;
+				// Let the first screen fill normally; start the next day a few rows before a moving list runs out.
+				int prefetchRows = firstVisibleItem > 0 ? 3 : 0;
+				if (remaining <= prefetchRows && mMoreTask == null && mFeed.oldestDate() != null
+						&& SystemClock.uptimeMillis() >= pageRetryAfter) {
+					mMoreTask = trackViewTask(new GetMoreNewsTask(requireContext(), mFeed.oldestDate()));
+					mMoreTask.executeOnExecutor(BackgroundTask.THREAD_POOL_EXECUTOR);
 				}
 			}
 			
@@ -122,11 +129,13 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 	}
 
 	private void setAdapter(ArrayList<NewsEntity> newsList) {
+		// The carousel replaces the edition's first date label. Other days keep their labels.
+		List<NewsEntity> rows = newsList.subList(newsList.isEmpty() ? 0 : 1, newsList.size());
 		if (mAdapter == null) {
-			mAdapter = new NewsAdapter(getActivity(), newsList);
+			mAdapter = new NewsAdapter(requireContext(), rows, getViewLifecycleOwner());
 			mListView.setAdapter(mAdapter);
 		} else {
-			mAdapter.updateData(newsList);
+			mAdapter.updateData(rows);
 		}
 	}
 
@@ -151,16 +160,10 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		protected NewsListEntity doInBackground(java.util.List<String> params) {
 
 			NewsDataSource dataSource = ZhihuApplication.getDataSource();
-			NewsListEntity candidate = dataSource.getLatestNews();
-			if (candidate == null || TextUtils.isEmpty(candidate.date)) {
-				return null;
-			}
 			try {
-				String cachedContent = dataSource.getContent(candidate.date);
-				Payload<NewsListEntity> cached = NewsApiClient.parseNewsList(
-						cachedContent, candidate.date);
-				ZhihuUtils.setReadStatus4NewsList(cached.entity.stories);
-				return cached.entity;
+				NewsListEntity cached = dataSource.getLatestNews();
+				if (cached != null) ZhihuUtils.setReadStatus4NewsList(cached.stories);
+				return cached;
 			} catch (Exception ignored) {
 				return null;
 			}
@@ -169,51 +172,28 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		@Override
 		protected void onPostExecute(NewsListEntity result) {
 			forgetViewTask(this);
-			if(!isAdded() || getView() == null)
+			if (mCacheTask != this || getView() == null) {
 				return;
-			
-			if (result != null && !ListUtils.isEmpty(result.stories)
-					&& (TextUtils.isEmpty(mCurrentDate)
-							|| result.date.compareTo(mCurrentDate) >= 0)) {
-				mCurrentDate = result.date;
-				
-				NewsEntity tagNewsEntity = new NewsEntity();
-				tagNewsEntity.isTag = true;
-				tagNewsEntity.title = result.date;
-				
-				mNewsList = new ArrayList<NewsEntity>();
-				mNewsList.add(tagNewsEntity);
-				mNewsList.addAll(result.stories);
-				
-				setAdapter(mNewsList);
-			} else if (mNewsList == null || mNewsList.isEmpty()) {
-				showEmptyState(R.string.error_list_title, R.string.error_list_subtitle);
 			}
+			mCacheTask = null;
+			applyLatest(result);
 		}
 	}
 	
 	//下载过往的新闻
 	private class GetMoreNewsTask extends BaseGetNewsTask {
 
-		public GetMoreNewsTask(Context context, ResponseListener listener) {
-			super(context, listener);
+		private final String requestedFrom;
+
+		GetMoreNewsTask(Context context, String requestedFrom) {
+			super(context, null);
+			this.requestedFrom = requestedFrom;
 		}
 		
 		@Override
 		protected NewsListEntity doInBackground(java.util.List<String> params) {
 			
-			if (params == null || params.isEmpty()) {
-				isRefreshSuccess = false;
-				mException = new IllegalArgumentException("Missing feed date");
-				return null;
-			}
-			
-			String theKey = params.get(0);
-			if (TextUtils.isEmpty(theKey) || !theKey.matches("\\d{8}")) {
-				isRefreshSuccess = false;
-				mException = new IllegalArgumentException("Invalid feed date");
-				return null;
-			}
+			String theKey = ZhihuUtils.getBeforeDate(requestedFrom);
 			NewsDataSource dataSource = (NewsDataSource) getDataSource();
 			String oldContent = null;
 			try {
@@ -237,8 +217,7 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 			}
 
 			try {
-				String newContent = getUrl(Constants.Url.URLDEFORE
-						+ ZhihuUtils.getAddedDate(theKey));
+				String newContent = getUrl(Constants.Url.URLDEFORE + requestedFrom);
 				Payload<NewsListEntity> network = NewsApiClient.parseNewsList(
 						newContent, theKey);
 				try {
@@ -265,38 +244,19 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 
 		@Override
 		protected void onPostExecute(NewsListEntity result) {
-			super.onPostExecute(result);
 			forgetViewTask(this);
-
-			if(!isAdded())
+			if (mMoreTask != this || getView() == null) {
 				return;
-
+			}
+			mMoreTask = null;
 			if (!isRefreshSuccess) {
-				mListViewPreLast = 0;
-				if (mListener == null) {
-					NewsListFragment.this.onFail(mException);
-				}
+				// A failed request must not be retried on every scroll callback near the end.
+				pageRetryAfter = SystemClock.uptimeMillis() + 2000;
 				return;
 			}
-			
-			setListShown(true);
-
-			mListViewPreLast = 0;
-			
-			if (mNewsList == null) {
-				mNewsList = new ArrayList<NewsEntity>();
-			}
-			
-			if (result != null && !ListUtils.isEmpty(result.stories)) {
-				mCurrentDate = result.date;
-				
-				NewsEntity tagNewsEntity = new NewsEntity();
-				tagNewsEntity.isTag = true;
-				tagNewsEntity.title = result.date;
-				mNewsList.add(tagNewsEntity);
-				mNewsList.addAll(result.stories);
-				
-				setAdapter(mNewsList);
+			int previousSize = mFeed.rows.size();
+			if (mFeed.appendPrevious(requestedFrom, result)) {
+				mAdapter.appendData(mFeed.rows.subList(previousSize, mFeed.rows.size()));
 			}
 		}
 	}
@@ -313,62 +273,75 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 	
 	@Override
 	public void onPostExecute(NewsListEntity result) {
-		if(!isAdded())
+		if (getView() == null) {
 			return;
-		
-		// Notify PullToRefreshLayout that the refresh has finished
-		finishRefresh();
-					
-		if (getView() != null) {
-			// Show the list again
-			setListShown(true);
 		}
-		
+		forgetViewTask(mLatestTask);
+		mLatestTask = null;
+		finishRefresh();
 		if (result != null && !ListUtils.isEmpty(result.stories)) {
-			mNewsList = new ArrayList<NewsEntity>();
+			// A cache snapshot started before this response must not overwrite it.
+			cancelViewTask(mCacheTask);
+			mCacheTask = null;
+		}
+		applyLatest(result);
+	}
 
-			NewsEntity tagNewsEntity = new NewsEntity();
-			tagNewsEntity.isTag = true;
-			tagNewsEntity.title = result.date;
-			mNewsList.add(tagNewsEntity);
-
-			mNewsList.addAll(result.stories);
-
-			mCurrentDate = result.date;
-
-			setAdapter(mNewsList);
-		} else if (getView() != null) {
+	private void applyLatest(NewsListEntity result) {
+		String previousOldest = mFeed.oldestDate();
+		boolean rowsChanged = mFeed.updateLatest(result);
+		if (result != null && !mFeed.rows.isEmpty() && result.date.equals(mFeed.rows.get(0).title)) {
+			covers = result.top_stories;
+			if (covers == null || covers.isEmpty()) {
+				// Older cached editions may only contain the ordinary story thumbnails.
+				covers = Collections.emptyList();
+				for (NewsEntity story : result.stories) {
+					if (!ListUtils.isEmpty(story.images)) {
+						covers = Collections.singletonList(story);
+						break;
+					}
+				}
+			}
+			bindCovers();
+		}
+		if (rowsChanged) {
+			if (mMoreTask != null && !mFeed.oldestDate().equals(previousOldest)) {
+				cancelViewTask(mMoreTask);
+				mMoreTask = null;
+			}
+			setAdapter(mFeed.rows);
+			setListShown(true);
+		} else if (mFeed.rows.isEmpty() && mCacheTask == null && mLatestTask == null) {
 			showEmptyState(R.string.error_list_title, R.string.error_list_subtitle);
 		}
 	}
-	
+
 	@Override
 	public void onFail(Exception e) {
-		
-		if (getView() != null) {
-			if (mNewsList == null || mNewsList.isEmpty()) {
-				showEmptyState(R.string.error_list_title, R.string.error_list_subtitle);
-			} else {
-				setListShown(true);
-			}
+		if (getView() == null) {
+			return;
 		}
-		
+		forgetViewTask(mLatestTask);
+		mLatestTask = null;
+		applyLatest(null);
 		dealException(e);
 	}
 
 	@Override
 	protected void doRefresh() {
-		
-		// Hide the list
-		setListShown( mNewsList==null ||mNewsList.isEmpty() ? false : true );
-		
+		pageRetryAfter = 0;
+		setListShown(!mFeed.rows.isEmpty());
 		startLatestLoad();
 	}
 	
 	@Override
 	public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
 		
-		NewsEntity newsEntity = mNewsList != null ? mNewsList.get(position) : null;
+		Object selected = parent.getItemAtPosition(position);
+		if (selected instanceof NewsEntity) openStory((NewsEntity) selected, mFeed.rows);
+	}
+
+	private void openStory(NewsEntity newsEntity, List<NewsEntity> queue) {
 
 		if (newsEntity == null)
 			return;
@@ -381,11 +354,11 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		intent.putExtra("newsEntity", newsEntity);
 
 		ArrayList<ReadingQueue.Item> queueItems = new ArrayList<ReadingQueue.Item>();
-		for (NewsEntity item : mNewsList) {
+		for (NewsEntity item : queue) {
 			if (item == null || item.isTag || item.id <= 0L) {
 				continue;
 			}
-			String image = ListUtils.isEmpty(item.images) ? null : item.images.get(0);
+			String image = ListUtils.isEmpty(item.images) ? item.image : item.images.get(0);
 			queueItems.add(new ReadingQueue.Item(item.id, item.title, item.share_url, image));
 		}
 		ReadingQueue.install(queueItems);
@@ -419,6 +392,22 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		mLatestTask.executeOnExecutor(BackgroundTask.THREAD_POOL_EXECUTOR);
 	}
 
+	private void bindCovers() {
+		carousel.bind(covers, mayFetchImages);
+	}
+
+	@Override
+	public void onResume() {
+		super.onResume();
+		if (carousel != null) carousel.setActive(true);
+	}
+
+	@Override
+	public void onPause() {
+		if (carousel != null) carousel.setActive(false);
+		super.onPause();
+	}
+
 	@Override
 	public void onDestroyView() {
 		if (mLatestTask != null) {
@@ -430,6 +419,8 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		mCacheTask = null;
 		mLatestTask = null;
 		mMoreTask = null;
+		mAdapter = null;
+		carousel = null;
 		mListView = null;
 		mEmptyContainer = null;
 		mProgressBar = null;
@@ -469,8 +460,8 @@ public class NewsListFragment extends BaseFragment implements ResponseListener, 
 		protected void onPostExecute(Boolean result) {
 			forgetViewTask(this);
 			if (Boolean.TRUE.equals(result)) {
-				ZhihuUtils.setReadStatus4NewsEntity(mNewsList, mNewsEntity);
-				mAdapter.updateData(mNewsList);
+				ZhihuUtils.setReadStatus4NewsEntity(mFeed.rows, mNewsEntity);
+				if (mAdapter != null) mAdapter.notifyDataSetChanged();
 			}
 		}
 	}

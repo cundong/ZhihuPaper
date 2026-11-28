@@ -3,69 +3,48 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:stateListAnimator="@null"
-        android:elevation="0dp">
-
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize" />
-
-    </com.google.android.material.appbar.AppBarLayout>
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/LibraryToolbar" />
 
     <androidx.appcompat.widget.SearchView
         android:id="@+id/library_search"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginLeft="20dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginRight="20dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="4dp"
         android:background="@drawable/library_search_background"
-        android:iconifiedByDefault="false"
-        android:queryHint="@string/library_search_hint" />
+        app:iconifiedByDefault="false"
+        app:queryBackground="@android:color/transparent"
+        app:queryHint="@string/library_search_hint" />
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <com.google.android.material.tabs.TabLayout
         android:id="@+id/library_filters"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginLeft="20dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginRight="20dp"
-        android:layout_marginBottom="4dp"
-        app:checkedButton="@id/library_filter_all"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        android:layout_height="44dp"
+        android:background="?attr/colorSurface"
+        app:tabGravity="fill"
+        app:tabMode="fixed"
+        app:tabTextColor="?attr/colorOnSurfaceVariant"
+        app:tabSelectedTextColor="?attr/colorOnSurface"
+        app:tabIndicatorColor="?attr/colorPrimary"
+        app:tabIndicatorFullWidth="false">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/library_filter_all"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:text="@string/library_filter_all" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/library_filter_favorites"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/library_filter_favorites" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/library_filter_read_later"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/library_filter_read_later" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/library_filter_all" />
+    </com.google.android.material.tabs.TabLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -81,9 +60,6 @@
             android:divider="@null"
             android:dividerHeight="0dp"
             android:listSelector="@android:color/transparent"
-            android:paddingLeft="20dp"
-            android:paddingTop="8dp"
-            android:paddingRight="20dp"
             android:paddingBottom="32dp"
             android:scrollbarStyle="outsideOverlay" />
 
@@ -98,28 +74,29 @@
             android:visibility="gone">
 
             <ImageView
-                android:layout_width="112dp"
-                android:layout_height="112dp"
-                android:layout_marginBottom="20dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:alpha="0.35"
+                android:layout_marginBottom="12dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_empty_reading" />
+                android:src="@drawable/library_bookmark" />
 
             <TextView
                 android:id="@+id/empty_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:textSize="16sp"
                 android:textColor="?listItemTextNorColor" />
 
             <TextView
                 android:id="@+id/empty_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="5dp"
                 android:gravity="center"
                 android:lineSpacingExtra="2dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textSize="13sp"
                 android:textColor="?listItemDateTextColor" />
         </LinearLayout>
 

@@ -20,7 +20,9 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.UUID;
 
 @RunWith(AndroidJUnit4.class)
@@ -43,6 +45,19 @@ public class DatabaseMigrationTest {
 			helper.close();
 		}
 		context.deleteDatabase(databaseName);
+	}
+
+	@Test
+	public void readMarkersAreLimitedToRequestedStoriesAcrossSqliteBatches() {
+		helper = DatabaseHelper.createForTesting(context, databaseName);
+		NewsReadDataSource source = new NewsReadDataSource(helper);
+		source.readNews("1");
+		source.readNews("1000");
+		source.readNews("3000");
+		ArrayList<String> ids = new ArrayList<>();
+		assertTrue(source.getReadNewsIds(ids).isEmpty());
+		for (int i = 1; i <= 1000; i++) ids.add(String.valueOf(i));
+		assertEquals(new HashSet<>(Arrays.asList("1", "1000")), source.getReadNewsIds(ids));
 	}
 
 	@Test

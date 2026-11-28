@@ -13,4 +13,7 @@
     <attr name="listItemDateTextColor" format="reference" />
     <attr name="listViewBackground" format="reference" />
     <attr name="webViewBackground" format="reference" />
+    <attr name="readingSwitchOffColor" format="color" />
+    <attr name="feedProfileDisc" format="color" />
+    <attr name="feedProfileInk" format="color" />
 </resources>

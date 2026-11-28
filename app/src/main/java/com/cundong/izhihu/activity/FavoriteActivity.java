@@ -24,7 +24,7 @@ import androidx.appcompat.widget.SearchView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
-import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.cundong.izhihu.R;
@@ -52,7 +52,7 @@ public class FavoriteActivity extends BaseActivity {
 	
 	private ArrayList<NewsEntity> mNewsList = null;
 	private String mSearchQuery = "";
-	private int mLibraryFilter = NewsFavoriteDataSource.LIBRARY_FILTER_ALL;
+	private int mLibraryFilter = NewsFavoriteDataSource.LIBRARY_FILTER_FAVORITES;
 	private int mLoadGeneration;
 	private static final long SEARCH_DEBOUNCE_MILLIS = 250L;
 	private final Handler mSearchHandler = new Handler(Looper.getMainLooper());
@@ -72,7 +72,8 @@ public class FavoriteActivity extends BaseActivity {
 		
 		setupToolbar(R.layout.activity_favorite, true);
 		if (getSupportActionBar() != null) {
-			getSupportActionBar().setTitle(R.string.library_title);
+			getSupportActionBar().setTitle(R.string.library_profile_favorites);
+			getSupportActionBar().setHomeAsUpIndicator(R.drawable.library_back);
 		}
 		
 		mListView = (ListView) findViewById(R.id.list);
@@ -97,22 +98,23 @@ public class FavoriteActivity extends BaseActivity {
 			}
 		});
 
-		MaterialButtonToggleGroup filters = findViewById(R.id.library_filters);
-		filters.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-			if (!isChecked) {
-				return;
+		TabLayout filters = findViewById(R.id.library_filters);
+		if (savedInstanceState != null) {
+			filters.selectTab(filters.getTabAt(savedInstanceState.getInt("library_tab", 0)));
+		}
+		mLibraryFilter = filterForTab(filters.getSelectedTabPosition());
+		filters.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+			@Override
+			public void onTabSelected(TabLayout.Tab tab) {
+				mLibraryFilter = filterForTab(tab.getPosition());
+				if (mActionMode != null) {
+					mActionMode.finish();
+				}
+				loadLibrary();
 			}
-			if (checkedId == R.id.library_filter_favorites) {
-				mLibraryFilter = NewsFavoriteDataSource.LIBRARY_FILTER_FAVORITES;
-			} else if (checkedId == R.id.library_filter_read_later) {
-				mLibraryFilter = NewsFavoriteDataSource.LIBRARY_FILTER_READ_LATER;
-			} else {
-				mLibraryFilter = NewsFavoriteDataSource.LIBRARY_FILTER_ALL;
-			}
-			if (mActionMode != null) {
-				mActionMode.finish();
-			}
-			loadLibrary();
+
+			@Override public void onTabUnselected(TabLayout.Tab tab) { }
+			@Override public void onTabReselected(TabLayout.Tab tab) { }
 		});
 		mListView.setOnItemClickListener( new OnItemClickListener() {
 
@@ -172,6 +174,23 @@ public class FavoriteActivity extends BaseActivity {
 		loadLibrary();
 	}
 	
+	private int filterForTab(int position) {
+		if (position == 0) {
+			return NewsFavoriteDataSource.LIBRARY_FILTER_FAVORITES;
+		}
+		if (position == 1) {
+			return NewsFavoriteDataSource.LIBRARY_FILTER_READ_LATER;
+		}
+		return NewsFavoriteDataSource.LIBRARY_FILTER_ALL;
+	}
+
+	@Override
+	protected void onSaveInstanceState(Bundle outState) {
+		super.onSaveInstanceState(outState);
+		TabLayout tabs = findViewById(R.id.library_filters);
+		outState.putInt("library_tab", tabs.getSelectedTabPosition());
+	}
+
 	private void onListItemCheck(int position) {
 		
 		mAdapter.toggleSelection(position);
@@ -195,13 +214,24 @@ public class FavoriteActivity extends BaseActivity {
 		mListView.setVisibility(hasContent ? View.VISIBLE : View.GONE);
 		mEmptyContainer.setVisibility(hasContent ? View.GONE : View.VISIBLE);
 		if (!hasContent) {
-			boolean isFiltered = !TextUtils.isEmpty(mSearchQuery)
-					|| mLibraryFilter != NewsFavoriteDataSource.LIBRARY_FILTER_ALL;
+			boolean isFiltered = !TextUtils.isEmpty(mSearchQuery);
 			((TextView) findViewById(R.id.empty_title)).setText(isFiltered
-					? R.string.library_no_results_title : R.string.library_empty_title);
+					? R.string.library_no_results_title : emptyTitle());
 			((TextView) findViewById(R.id.empty_subtitle)).setText(isFiltered
 					? R.string.library_no_results_subtitle : R.string.library_empty_subtitle);
+			findViewById(R.id.empty_subtitle).setVisibility(isFiltered
+					|| mLibraryFilter == NewsFavoriteDataSource.LIBRARY_FILTER_ALL ? View.VISIBLE : View.GONE);
 		}
+	}
+
+	private int emptyTitle() {
+		if (mLibraryFilter == NewsFavoriteDataSource.LIBRARY_FILTER_FAVORITES) {
+			return R.string.library_no_favorites;
+		}
+		if (mLibraryFilter == NewsFavoriteDataSource.LIBRARY_FILTER_READ_LATER) {
+			return R.string.library_no_read_later;
+		}
+		return R.string.library_empty_title;
 	}
 
 	private class ActionModeCallback implements ActionMode.Callback {
@@ -340,7 +370,7 @@ public class FavoriteActivity extends BaseActivity {
 			}
 			
 			if (mAdapter == null) {
-				mAdapter = new NewsAdapter(mInstance, mNewsList);
+				mAdapter = new NewsAdapter(mInstance, mNewsList, FavoriteActivity.this);
 				mAdapter.setFavoriteFlag(true);
 				mListView.setAdapter(mAdapter);
 			} else {

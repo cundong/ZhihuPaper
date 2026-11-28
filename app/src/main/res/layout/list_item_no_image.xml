@@ -1,40 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Text-only news row (no-image mode, or stories without a thumbnail). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+    android:minHeight="72dp"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="16dp"
+    android:orientation="horizontal">
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/list_item_card"
-        android:layout_width="match_parent"
+    <TextView android:id="@+id/list_item_title"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorSurfaceVariant"
-        app:cardBackgroundColor="?attr/colorSurface"
-        app:rippleColor="?attr/colorPrimary">
-
-        <TextView
-            android:id="@+id/list_item_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="88dp"
-            android:gravity="center_vertical"
-            android:padding="16dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:lineSpacingExtra="2dp"
-            android:maxLines="3"
-            android:minLines="2"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?listItemTextNorColor"
-            android:textIsSelectable="false"
-            android:textSize="16sp" />
-
-    </com.google.android.material.card.MaterialCardView>
-
-</FrameLayout>
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:fontFamily="sans-serif-medium"
+        android:textSize="17sp"
+        android:textColor="?listItemTextNorColor" />
+</LinearLayout>

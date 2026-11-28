@@ -2,9 +2,7 @@
 <androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ptr_layout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:paddingLeft="20dp"
-    android:paddingRight="20dp">
+    android:layout_height="match_parent">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -22,7 +20,7 @@
             android:focusable="true"
             android:listSelector="@android:color/transparent"
             android:paddingBottom="32dp"
-            android:paddingTop="6dp"
+            android:scrollbars="none"
             android:scrollbarStyle="outsideOverlay" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator

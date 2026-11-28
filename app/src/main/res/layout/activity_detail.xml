@@ -1,76 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    NewsDetailActivity. The toolbar floats over the article (the old code used
-    Window.FEATURE_ACTION_BAR_OVERLAY plus a translucent background drawable),
-    so the content sits underneath it inside a FrameLayout.
--->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/reader_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <FrameLayout
-        android:id="@+id/content_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginBottom="80dp" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="?webViewBackground">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@drawable/ab_bg_black"
-        android:theme="@style/Zhihu.ThemeOverlay.Toolbar.Transparent"
-        app:popupTheme="@style/ThemeOverlay.Material3.Light" />
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/continuous_navigation"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_gravity="bottom"
-        android:layout_marginLeft="16dp"
-        android:layout_marginRight="16dp"
-        android:layout_marginBottom="12dp"
-        app:cardBackgroundColor="?attr/colorSurface"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="6dp"
-        app:strokeColor="?attr/colorSurfaceVariant"
-        app:strokeWidth="1dp">
-
-        <LinearLayout
+        <FrameLayout
+            android:id="@+id/content_container"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp">
+            android:layout_height="match_parent" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/continuous_previous"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/continuous_previous"
-                app:icon="@drawable/ic_continuous_previous"
-                app:iconGravity="textStart" />
+        <View
+            android:id="@+id/reader_status_surface"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:alpha="0"
+            android:importantForAccessibility="no"
+            android:background="?webViewBackground" />
+    </FrameLayout>
 
-            <View
-                android:layout_width="1dp"
-                android:layout_height="28dp"
-                android:background="?attr/colorSurfaceVariant" />
+    <LinearLayout
+        android:id="@+id/reader_action_bar"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/continuous_next"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/continuous_next"
-                app:icon="@drawable/ic_continuous_next"
-                app:iconGravity="textEnd" />
-        </LinearLayout>
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/reader_back"
+            style="@style/ReaderAction"
+            android:layout_width="52dp"
+            android:layout_weight="0"
+            android:src="@drawable/reader_back"
+            android:contentDescription="@string/reader_back_label" />
 
-    </com.google.android.material.card.MaterialCardView>
+        <View
+            android:layout_width="1dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="2dp"
+            android:background="?attr/colorSurfaceVariant" />
 
-</FrameLayout>
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/reader_menu"
+            style="@style/ReaderAction"
+            android:src="@drawable/reader_menu"
+            android:contentDescription="@string/reader_actions_label" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/reader_favorite"
+            style="@style/ReaderAction"
+            android:src="@drawable/reader_star"
+            android:contentDescription="@string/actionbar_item_fav_add" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/reader_share"
+            style="@style/ReaderAction"
+            android:src="@drawable/reader_share"
+            android:contentDescription="@string/action_bar_share_with" />
+    </LinearLayout>
+</LinearLayout>

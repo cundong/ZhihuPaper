@@ -1,51 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Host layout for MainActivity. Under Material 3 the theme is *.NoActionBar,
-    so the app bar is a real view in the hierarchy instead of a window decor
-    action bar supplied by ActionBarSherlock.
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appbar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:stateListAnimator="@null"
-        android:elevation="0dp">
-
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            app:title="@string/app_name"
-            app:titleCentered="true">
-
-            <!-- Material 1.6 cannot geometrically center the built-in title when
-                 action icons occupy only the right edge. This overlay is centered
-                 against the full toolbar width, independent of menu asymmetry. -->
-            <TextView
-                android:id="@+id/toolbar_center_title"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:importantForAccessibility="no"
-                android:text="@string/app_name"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline6" />
-
-        </com.google.android.material.appbar.MaterialToolbar>
-
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <FrameLayout
-        android:id="@+id/content_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?listViewBackground" android:orientation="vertical">
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar" android:layout_width="match_parent"
+        android:layout_height="60dp" android:background="?listViewBackground"
+        android:paddingStart="0dp" android:paddingEnd="0dp"
+        app:contentInsetStart="0dp" app:contentInsetEnd="0dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <LinearLayout android:layout_width="61dp" android:layout_height="wrap_content"
+                android:gravity="center" android:orientation="vertical">
+                <TextView android:id="@+id/feed_day" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:includeFontPadding="false"
+                    android:textSize="20sp" android:fontFamily="sans-serif-medium"
+                    android:textColor="?listItemTextNorColor"/>
+                <TextView android:id="@+id/feed_month" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:includeFontPadding="false"
+                    android:textSize="11sp" android:textColor="?listItemTextNorColor"/>
+            </LinearLayout>
+            <View android:layout_width="1dp" android:layout_height="36dp"
+                android:background="?attr/colorOutline"/>
+            <TextView android:id="@+id/feed_greeting" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp"
+                android:textSize="24sp" android:textStyle="bold" android:textColor="?listItemTextNorColor"/>
+            <ImageButton android:id="@+id/feed_profile" android:layout_width="60dp"
+                android:layout_height="60dp" android:layout_marginEnd="3dp" android:padding="13dp"
+                android:background="?attr/selectableItemBackgroundBorderless" android:scaleType="fitCenter"
+                app:srcCompat="@drawable/feed_avatar" android:contentDescription="@string/feed_profile"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+    <FrameLayout android:id="@+id/content_container" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
 </LinearLayout>

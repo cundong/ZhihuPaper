@@ -11,9 +11,11 @@ import com.cundong.izhihu.ZhihuApplication;
 import com.cundong.izhihu.db.NewsDataSource;
 import com.cundong.izhihu.db.NewsFavoriteDataSource;
 import com.cundong.izhihu.entity.LibraryItemEntity;
+import com.cundong.izhihu.http.HttpUtils;
 import com.cundong.izhihu.entity.NewsDetailEntity;
 import com.cundong.izhihu.http.NewsApiClient;
 import com.cundong.izhihu.http.NewsApiClient.Payload;
+import com.cundong.izhihu.util.ReaderPage;
 import com.google.gson.JsonObject;
 
 /**
@@ -22,91 +24,110 @@ import com.google.gson.JsonObject;
  * @date 	2014-9-7
  * @version 1.0
  */
-public class GetNewsDetailTask extends BaseGetContentTask {
+public class GetNewsDetailTask extends BackgroundTask<String, ReaderPage, ReaderPage> {
+	public interface Listener {
+		void onPageReady(ReaderPage page);
+		void onLoadFinished();
+	}
 
-	public GetNewsDetailTask(Context context, ResponseListener listener) {
-		super(context, listener);
+	private final Context context;
+	private final String visibleContent;
+	private Listener listener;
+
+	public GetNewsDetailTask(Context context, String visibleContent, Listener listener) {
+		this.context = context.getApplicationContext();
+		this.visibleContent = visibleContent;
+		this.listener = listener;
+	}
+
+	public void clearListener() {
+		listener = null;
 	}
 
 	@Override
-	protected String doInBackground(List<String> params) {
-
-		if (params == null || params.isEmpty()) {
-			isRefreshSuccess = false;
-			mException = new IllegalArgumentException("Missing news id");
+	protected ReaderPage doInBackground(List<String> params) {
+		if (params.isEmpty()) {
 			return null;
 		}
-
-		final long expectedId;
+		long id = Long.parseLong(params.get(0));
+		String cacheKey = "detail_" + id;
+		NewsDataSource dataSource = getDataSource();
+		Payload<NewsDetailEntity> cached = null;
 		try {
-			expectedId = Long.parseLong(params.get(0));
-			if (expectedId <= 0) {
-				throw new NumberFormatException("News id must be positive");
+			String raw = dataSource.getContent(cacheKey);
+			if (raw != null && !raw.isEmpty()) {
+				cached = NewsApiClient.parseNewsDetail(raw, id);
 			}
-		} catch (Exception e) {
-			isRefreshSuccess = false;
-			mException = new IllegalArgumentException("Invalid news id", e);
+		} catch (Exception ignored) {
+			// A missing or malformed row must not block the network or saved-library fallback.
+		}
+
+		if (cached != null && visibleContent == null && !isCancelled()) {
+			publishProgress(ReaderPage.prepare(context, cached));
+		}
+		if (isCancelled()) {
 			return null;
 		}
-
-		NewsDataSource dataSource = (NewsDataSource) getDataSource();
-		String cacheKey = "detail_" + expectedId;
-		String oldContent = null;
+		Payload<NewsDetailEntity> latest;
 		try {
-			oldContent = dataSource.getContent(cacheKey);
-		} catch (Exception cacheReadException) {
-			cacheReadException.printStackTrace();
-		}
-		Payload<NewsDetailEntity> networkPayload;
-		try {
-			String content = getUrl(Constants.Url.URL_DETAIL + expectedId);
-			networkPayload = NewsApiClient.parseNewsDetail(content, expectedId);
-		} catch (Exception e) {
-			e.printStackTrace();
-			return useGoodCache(oldContent, expectedId, e);
-		}
-
-		try {
-			isContentSame = checkIsContentSame(oldContent, networkPayload.rawJson);
-			if (!isContentSame) {
-				dataSource.insertOrUpdateNewsList(Constants.NEWS_DETAIL,
-						cacheKey, networkPayload.rawJson);
+			String raw = getUrl(Constants.Url.URL_DETAIL + id);
+			if (cached != null && cached.rawJson.equals(raw)) {
+				latest = cached;
+			} else {
+				latest = NewsApiClient.parseNewsDetail(raw, id);
+				try {
+					dataSource.insertOrUpdateNewsList(Constants.NEWS_DETAIL, cacheKey, raw);
+				} catch (Exception storageFailure) {
+					storageFailure.printStackTrace();
+				}
 			}
-		} catch (Exception storageException) {
-			// A validated network response remains usable even if cache persistence fails.
-			storageException.printStackTrace();
-		}
-
-		isRefreshSuccess = true;
-		mException = null;
-		return networkPayload.rawJson;
-	}
-
-	private String useGoodCache(String cachedContent, long expectedId,
-			Exception networkException) {
-		try {
-			Payload<NewsDetailEntity> cached = NewsApiClient.parseNewsDetail(
-					cachedContent, expectedId);
-			isRefreshSuccess = true;
-			isContentSame = true;
-			mException = null;
-			return cached.rawJson;
-		} catch (Exception cacheException) {
+		} catch (Exception networkFailure) {
+			if (cached != null || visibleContent != null || isCancelled()) {
+				return null;
+			}
 			try {
-				LibraryItemEntity libraryItem = getLibraryDataSource()
-						.getLibraryItem(String.valueOf(expectedId));
-				Payload<NewsDetailEntity> libraryPayload = buildLibraryPayload(
-						libraryItem, expectedId);
-				isRefreshSuccess = true;
-				isContentSame = false;
-				mException = null;
-				return libraryPayload.rawJson;
-			} catch (Exception libraryException) {
-				isRefreshSuccess = false;
-				mException = networkException != null ? networkException : cacheException;
+				latest = buildLibraryPayload(getLibraryDataSource().getLibraryItem(String.valueOf(id)), id);
+			} catch (Exception unavailable) {
 				return null;
 			}
 		}
+		if (isCancelled() || latest.rawJson.equals(visibleContent)
+				|| (visibleContent == null && latest == cached)) {
+			return null;
+		}
+		return ReaderPage.prepare(context, latest);
+	}
+
+	@Override
+	protected void onProgressUpdate(ReaderPage cached) {
+		if (listener != null) {
+			listener.onPageReady(cached);
+		}
+	}
+
+	@Override
+	protected void onPostExecute(ReaderPage latest) {
+		if (listener != null) {
+			if (latest != null) {
+				listener.onPageReady(latest);
+			}
+			listener.onLoadFinished();
+		}
+	}
+
+	@Override
+	protected void onCancelled() {
+		if (listener != null) {
+			listener.onLoadFinished();
+		}
+	}
+
+	protected NewsDataSource getDataSource() {
+		return ZhihuApplication.getDataSource();
+	}
+
+	protected String getUrl(String url) throws Exception {
+		return HttpUtils.get(context, url, null);
 	}
 
 	/**

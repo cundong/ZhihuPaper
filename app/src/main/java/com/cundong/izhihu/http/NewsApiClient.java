@@ -74,9 +74,11 @@ public final class NewsApiClient {
             }
             requireString(story, "title");
             validateOptionalWebUrl(story, "share_url");
+            validateOptionalWebUrl(story, "url");
             validateOptionalUrlArray(story, "images");
         }
 
+        JsonElement covers = root.remove("top_stories");
         NewsListEntity entity;
         try {
             entity = GSON.fromJson(root, NewsListEntity.class);
@@ -86,6 +88,21 @@ public final class NewsApiClient {
         if (entity == null || entity.stories == null
                 || entity.stories.size() != stories.size()) {
             throw new InvalidPayloadException("Incomplete feed model");
+        }
+        if (covers != null && covers.isJsonArray()) {
+            entity.top_stories = new java.util.ArrayList<>();
+            for (JsonElement cover : covers.getAsJsonArray()) {
+                if (!cover.isJsonObject()) continue;
+                try {
+                    NewsListEntity.NewsEntity story = GSON.fromJson(cover, NewsListEntity.NewsEntity.class);
+                    if (story.id > 0 && !isBlank(story.title) && isWebUrl(story.image)
+                            && (isBlank(story.share_url) || isWebUrl(story.share_url))) {
+                        entity.top_stories.add(story);
+                    }
+                } catch (com.google.gson.JsonParseException ignored) {
+                    // A malformed optional cover must not hide a valid edition.
+                }
+            }
         }
         return new Payload<NewsListEntity>(rawJson, entity);
     }

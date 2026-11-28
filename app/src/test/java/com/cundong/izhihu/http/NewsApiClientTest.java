@@ -24,6 +24,19 @@ public class NewsApiClientTest {
         assertEquals(1L, payload.entity.stories.get(0).id);
     }
 
+    @Test
+    public void parseNewsList_keepsValidCoversAndBylinesWhenAnOptionalCoverIsInvalid() throws Exception {
+        String json = "{\"date\":\"20260812\",\"stories\":[{\"id\":1,\"title\":\"Story\","
+                + "\"hint\":\"Byline\",\"url\":\"https://daily.zhihu.com/story/1\"}],\"top_stories\":["
+                + "{\"id\":{},\"title\":\"Malformed\"},{\"id\":2,\"title\":\"Unsafe\",\"image\":\"file:///local\"},"
+                + "{\"id\":3,\"title\":\"Cover\",\"image\":\"https://example.org/cover.jpg\"}]}";
+        NewsListEntity feed = NewsApiClient.parseNewsList(json, null).entity;
+        assertEquals("Byline", feed.stories.get(0).hint);
+        assertEquals("https://daily.zhihu.com/story/1", feed.stories.get(0).share_url);
+        assertEquals(1, feed.top_stories.size());
+        assertEquals(3L, feed.top_stories.get(0).id);
+    }
+
     @Test(expected = InvalidPayloadException.class)
     public void parseNewsList_rejectsUnexpectedDateBeforeStorage() throws Exception {
         String json = "{\"date\":\"20260811\",\"stories\":[{"

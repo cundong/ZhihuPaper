@@ -72,7 +72,6 @@
     <string name="error_retry">重新加载</string>
     <string name="accessibility_article_image_preview">文章图片预览，可双指缩放</string>
     <string name="library_title">阅读库</string>
-    <string name="library_action_edit">加入阅读库</string>
     <string name="library_filter_all">全部</string>
     <string name="library_filter_favorites">收藏</string>
     <string name="library_filter_read_later">稍后读</string>

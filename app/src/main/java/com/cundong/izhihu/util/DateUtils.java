@@ -283,7 +283,7 @@ public class DateUtils {
 	public static Date str2Date(String str, String format) {
 		Date date = null;
 
-		if (!TextUtils.isEmpty(str)) {
+		if (str != null && !str.isEmpty()) {
 			// 如果没有指定字符串转换的格式，则用默认格式进行转换
 			if (null == format || "".equals(format)) {
 				format = DEFAULT_FORMAT;

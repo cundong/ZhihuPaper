@@ -11,6 +11,7 @@ public class NewsDetailEntity extends BaseEntity implements Serializable {
 	private static final long serialVersionUID = 1L;
 	public String body;
 	public String image_source;
+	public String image_hue;
 	public String title;
 	public String image;
 	public String share_url;

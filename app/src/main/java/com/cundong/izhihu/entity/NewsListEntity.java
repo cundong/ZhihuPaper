@@ -12,6 +12,7 @@ public class NewsListEntity extends BaseEntity implements Serializable {
 
 	public String date;
 	public ArrayList<NewsEntity> stories;
+	public ArrayList<NewsEntity> top_stories;
 	
 	public static class NewsEntity extends BaseEntity implements Serializable {
 		
@@ -21,6 +22,10 @@ public class NewsListEntity extends BaseEntity implements Serializable {
 		private static final long serialVersionUID = 1L;
 		
 		public String title;
+		public String hint;
+		public String image;
+		public String image_hue;
+		@com.google.gson.annotations.SerializedName(value = "share_url", alternate = {"url"})
 		public String share_url;
 		public String ga_prefix;
 		public ArrayList<String> images;

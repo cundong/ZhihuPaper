@@ -24,8 +24,8 @@ public class OtherPrefsActivity extends BaseActivity implements OnPreChangeListe
 
 		setupToolbar(R.layout.activity_prefs, true);
 		if (getSupportActionBar() != null) {
-			getSupportActionBar().setTitle(R.string.actionbar_title_setting);
-			getSupportActionBar().setSubtitle(R.string.settings_category_reading);
+			getSupportActionBar().setTitle(R.string.library_profile_settings);
+			getSupportActionBar().setHomeAsUpIndicator(R.drawable.library_back);
 		}
 
 		if (savedInstanceState == null) {
@@ -37,8 +37,8 @@ public class OtherPrefsActivity extends BaseActivity implements OnPreChangeListe
 	}
 	
 	@Override
-	public void onChanged(boolean result) {
-		
+	public void onChanged(boolean darkTheme) {
+		syncSplashScreenTheme(darkTheme);
 		recreateActivity();
 	}
 }

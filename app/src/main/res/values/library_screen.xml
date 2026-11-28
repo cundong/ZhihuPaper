@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_no_favorites">暂无收藏</string>
+    <string name="library_no_read_later">暂无稍后读文章</string>
+    <string name="library_profile_title">我的日报</string>
+    <string name="library_profile_favorites">我的收藏</string>
+    <string name="library_profile_download">离线下载</string>
+    <string name="library_profile_settings">设置</string>
+    <string name="library_large_text">大字号</string>
+    <string name="library_large_text_summary">内容页将以更大字号显示</string>
+    <string name="library_wifi_images">仅 Wi-Fi 加载图片</string>
+    <string name="library_profile_day">日间模式</string>
+
+    <style name="LibraryToolbar" parent="Zhihu.Widget.Toolbar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="navigationIcon">@drawable/library_back</item>
+        <item name="titleCentered">true</item>
+        <item name="titleTextAppearance">@style/LibraryToolbarTitle</item>
+    </style>
+    <style name="LibraryToolbarTitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="LibraryActionGroup">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+    </style>
+    <style name="LibraryActionLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:gravity">center</item>
+    </style>
+</resources>

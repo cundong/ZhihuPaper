@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ReaderAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">?attr/colorOnSurface</item>
+    </style>
+    <color name="reader_actions_light">#F6F6F6</color>
+    <color name="reader_actions_dark">#202020</color>
+    <string name="reader_back_label">返回</string>
+    <string name="reader_actions_label">阅读选项</string>
+    <string name="reader_byline">作者 / %1$s</string>
+    <string name="reader_no_browser">没有可打开此链接的应用</string>
+</resources>

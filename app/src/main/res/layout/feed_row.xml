@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="104dp"
+    android:baselineAligned="false" android:gravity="center_vertical" android:orientation="horizontal"
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/list_item_title" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="?listItemTextNorColor"
+            android:ellipsize="end" android:maxLines="2" android:fontFamily="sans-serif-medium"
+            android:textSize="17sp" android:lineSpacingExtra="2dp"/>
+        <TextView android:id="@+id/feed_hint" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp"
+            android:textColor="?listItemDateTextColor" android:ellipsize="end" android:maxLines="1"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/list_item_image" android:layout_width="72dp"
+        android:layout_height="72dp" android:layout_marginStart="16dp" android:scaleType="centerCrop"
+        android:contentDescription="@null" android:background="@drawable/feed_thumbnail_background"
+        android:clipToOutline="true" />
+</LinearLayout>

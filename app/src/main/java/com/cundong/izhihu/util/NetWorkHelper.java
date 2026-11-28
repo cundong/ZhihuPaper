@@ -5,15 +5,24 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
+import androidx.preference.PreferenceManager;
 
 @SuppressWarnings("deprecation") // API 21-22 requires NetworkInfo; newer devices use NetworkCapabilities.
 public final class NetWorkHelper {
+
+	static final String WIFI_IMAGES_ONLY = "noimage_nowifi?";
 
 	private static final String TYPE_MOBILE = "1";
 	private static final String TYPE_WIFI = "2";
 	private static final String TYPE_UNKNOWN = "Unknown";
 
 	private NetWorkHelper() {
+	}
+
+	/** The Wi-Fi preference limits network transfers. Local images can always be displayed. */
+	public static boolean canFetchImages(Context context) {
+		return !PreferenceManager.getDefaultSharedPreferences(context)
+				.getBoolean(WIFI_IMAGES_ONLY, false) || isWifi(context);
 	}
 
 	/**

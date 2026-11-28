@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Set;
 
 import android.content.Context;
 
@@ -122,12 +123,13 @@ public class ZhihuUtils {
 		if (newsList == null || newsList.isEmpty())
 			return;
 		
-		//已读新闻列表
-		ArrayList<String> readList = ZhihuApplication.getNewsReadDataSource().getNewsReadList();
-		
-		int size = newsList.size();
-		for(int i=0; i<size; i++) {
-			newsList.get(i).is_read = readList.contains(String.valueOf(newsList.get(i).id));
+		ArrayList<String> ids = new ArrayList<>(newsList.size());
+		for (NewsEntity story : newsList) {
+			ids.add(String.valueOf(story.id));
+		}
+		Set<String> readIds = ZhihuApplication.getNewsReadDataSource().getReadNewsIds(ids);
+		for (int i = 0; i < newsList.size(); i++) {
+			newsList.get(i).is_read = readIds.contains(ids.get(i));
 		}
 	}
 	

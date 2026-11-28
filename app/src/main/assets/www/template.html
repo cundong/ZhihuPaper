@@ -1,13 +1,12 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=2,user-scalable=yes">
-    <meta name="theme-color" content="#1677ff">
+    <meta http-equiv="Content-Security-Policy" content="img-src https://appassets.androidplatform.net">
     <link href="news_qa.auto.css" rel="stylesheet">
     <link href="news_header.css" rel="stylesheet">
     <script src="img_replace.js"></script>
-    <script src="night.js"></script>
     <script>
         function scrollToReaderSection(id) {
             var section = document.getElementById(id);
@@ -17,5 +16,5 @@
         }
     </script>
 </head>
-<body class="article-body" onload="set_night_mode({nightTheme});">{content}</body>
+<body class="article-body {readerClasses}">{content}</body>
 </html>
