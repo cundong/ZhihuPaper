@@ -1,7 +1,7 @@
 # 新奇日报 / ZhihuPaper
 
 <p align="center">
-  <img src="ic_launcher-web.png" width="128" alt="新奇日报应用图标 / ZhihuPaper app icon">
+  <img src="ic_launcher-web.png" width="128" height="128" alt="新奇日报：蓝底白色开口圆环，末端带书页折角 / ZhihuPaper: a white open ring with a folded page corner on blue">
 </p>
 
 <p align="center">
