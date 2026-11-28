@@ -68,6 +68,9 @@ public final class ArticleImageCache {
             touch(target);
             return DownloadResult.CACHED;
         }
+        if (!NetWorkHelper.canFetchImages(applicationContext)) {
+            throw new IOException("Image download requires Wi-Fi");
+        }
         if (target.exists() && !target.delete()) {
             throw new IOException("Unable to remove invalid image cache entry");
         }

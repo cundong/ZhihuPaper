@@ -3,21 +3,25 @@ package com.cundong.izhihu.activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.widget.TextView;
+import android.widget.ImageButton;
+
 import android.view.View;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.preference.PreferenceManager;
 import androidx.work.Data;
 import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 
 import com.cundong.izhihu.R;
 import com.cundong.izhihu.entity.OfflineSyncSummary;
 import com.cundong.izhihu.fragment.NewsListFragment;
+import com.cundong.izhihu.task.BackgroundTask;
 import com.cundong.izhihu.task.OfflineSyncScheduler;
 import com.cundong.izhihu.util.DateUtils;
 import com.cundong.izhihu.util.PreferencesUtils;
@@ -26,9 +30,12 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Calendar;
 
 /** Main news screen and lifecycle-aware owner of offline sync feedback. */
 public class MainActivity extends BaseActivity {
+
+    public static final String ACTION_DOWNLOAD = "com.cundong.izhihu.action.DOWNLOAD";
 
     private static final String STATE_EXPECTED_WORK_ID = "offline_expected_work_id";
     private static final String STATE_OBSERVED_WORK_ID = "offline_observed_work_id";
@@ -39,33 +46,36 @@ public class MainActivity extends BaseActivity {
     private String mHandledTerminalWorkId;
     private String mLastProgressSignature;
     private Snackbar mOfflineSnackbar;
-    private final ActivityResultLauncher<Intent> settingsLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(), result -> refreshTheme());
+    private final ActivityResultLauncher<Intent> profileLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null
+                        && ACTION_DOWNLOAD.equals(result.getData().getAction())) {
+                    startManualOfflineSync();
+                }
+                refreshTheme();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         restoreOfflineState(savedInstanceState);
-        setupToolbar(R.layout.activity_main, false);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("");
-        }
+        // The home header owns all its actions and has no ActionBar menu.
+        setContentViewWithInsets(R.layout.activity_main);
 
+        int dateColor = androidx.core.content.ContextCompat.getColor(this,
+                isDarkTheme ? R.color.feed_date_dark : R.color.feed_date_light);
+        ((TextView) findViewById(R.id.feed_day)).setTextColor(dateColor);
+        ((TextView) findViewById(R.id.feed_month)).setTextColor(dateColor);
+        ImageButton profile = findViewById(R.id.feed_profile);
+        profile.setOnClickListener(v ->
+                profileLauncher.launch(new Intent(this, ProfileActivity.class)));
         if (savedInstanceState == null) {
             setContentFragment(getFragment());
         }
 
-        observeOfflineSync();
-        // Enqueue on every fresh app visit until a complete run has marked the
-        // day. WorkManager itself waits for unmetered connectivity, so leaving
-        // Wi-Fi temporarily no longer loses the automatic download request.
-        if (!PreferencesUtils.getBoolean(getApplicationContext(),
-                DateUtils.getCurrentDate(), false)
-                && mExpectedWorkId == null && mObservedWorkId == null) {
-            mExpectedWorkId = OfflineSyncScheduler.enqueueAutomatic(
-                    getApplicationContext());
-        }
+        View home = findViewById(android.R.id.content);
+        OneShotPreDrawListener.add(home, () -> home.post(this::prepareOfflineSync));
     }
 
     @Override
@@ -74,27 +84,17 @@ public class MainActivity extends BaseActivity {
     }
 
     @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main, menu);
-        return super.onCreateOptionsMenu(menu);
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int itemId = item.getItemId();
-
-        if (itemId == R.id.action_download) {
-            startManualOfflineSync();
-            return true;
-        } else if (itemId == R.id.action_favorite) {
-            startActivity(new Intent(this, FavoriteActivity.class));
-            return true;
-        } else if (itemId == R.id.action_setting) {
-            settingsLauncher.launch(new Intent(this, OtherPrefsActivity.class));
-            return true;
-        }
-
-        return super.onOptionsItemSelected(item);
+    protected void onResume() {
+        super.onResume();
+        Calendar now = Calendar.getInstance();
+        ((TextView) findViewById(R.id.feed_day)).setText(String.valueOf(now.get(Calendar.DAY_OF_MONTH)));
+        ((TextView) findViewById(R.id.feed_month)).setText(
+                getResources().getStringArray(R.array.feed_month_names)[now.get(Calendar.MONTH)]);
+        int hour = now.get(Calendar.HOUR_OF_DAY);
+        int greeting = hour < 5 || hour >= 18 ? R.string.feed_evening
+                : hour < 9 ? R.string.feed_early : hour < 11 ? R.string.feed_morning
+                : hour < 14 ? R.string.feed_midday : R.string.feed_afternoon;
+        ((TextView) findViewById(R.id.feed_greeting)).setText(greeting);
     }
 
     private void refreshTheme() {
@@ -127,6 +127,28 @@ public class MainActivity extends BaseActivity {
         mHandledTerminalWorkId = null;
         mLastProgressSignature = null;
         showOfflineMessage(getString(R.string.offline_sync_queued), false, true);
+    }
+
+    private void prepareOfflineSync() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        executeActivityTask(new BackgroundTask<Void, Void, Boolean>() {
+            @Override
+            protected Boolean doInBackground(List<Void> ignored) {
+                WorkManager.getInstance(getApplicationContext());
+                return PreferencesUtils.getBoolean(getApplicationContext(), DateUtils.getCurrentDate(), false);
+            }
+
+            @Override
+            protected void onPostExecute(Boolean syncedToday) {
+                forgetActivityTask(this);
+                observeOfflineSync();
+                if (!syncedToday && mExpectedWorkId == null && mObservedWorkId == null) {
+                    mExpectedWorkId = OfflineSyncScheduler.enqueueAutomatic(getApplicationContext());
+                }
+            }
+        });
     }
 
     private void observeOfflineSync() {

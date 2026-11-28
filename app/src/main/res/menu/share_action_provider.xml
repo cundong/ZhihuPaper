@@ -23,13 +23,6 @@
         android:visible="false"
         app:showAsAction="ifRoom" />
 
-    <item
-        android:id="@+id/menu_item_library_action_bar"
-        android:icon="@drawable/ic_action_library"
-        android:orderInCategory="16"
-        android:title="@string/library_action_edit"
-        app:showAsAction="ifRoom" />
-
     <!-- androidx.appcompat's ShareActionProvider replaces the ActionBarSherlock one. -->
     <item
         android:id="@+id/menu_item_share_action_provider_action_bar"

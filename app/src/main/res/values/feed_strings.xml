@@ -1,0 +1,17 @@
+<resources>
+    <string-array name="feed_month_names">
+        <item>一月</item><item>二月</item><item>三月</item><item>四月</item>
+        <item>五月</item><item>六月</item><item>七月</item><item>八月</item>
+        <item>九月</item><item>十月</item><item>十一月</item><item>十二月</item>
+    </string-array>
+    <string name="feed_profile">个人中心</string>
+    <string name="feed_early">早上好！</string>
+    <string name="feed_morning">上午好！</string>
+    <string name="feed_midday">中午好！</string>
+    <string name="feed_afternoon">下午好！</string>
+    <string name="feed_evening">晚上好！</string>
+    <string name="feed_page_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="feed_date">%1$d 月 %2$d 日</string>
+    <color name="feed_date_dark">#808080</color>
+    <color name="feed_date_light">#444444</color>
+</resources>

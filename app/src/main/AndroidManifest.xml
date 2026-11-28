@@ -26,6 +26,14 @@
         android:theme="@style/Theme.Daily.AppTheme.Light"
         android:usesCleartextTraffic="false"
         tools:targetApi="m" >
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
         <activity
             android:name=".activity.MainActivity"
             android:alwaysRetainTaskState="true"
@@ -74,6 +82,9 @@
             android:name=".activity.NewsDetailImageActivity"
             android:alwaysRetainTaskState="true"
             android:configChanges="orientation|keyboardHidden|screenSize"
+            android:exported="false" />
+        <activity
+            android:name=".activity.ProfileActivity"
             android:exported="false" />
         <activity
             android:name=".activity.FavoriteActivity"

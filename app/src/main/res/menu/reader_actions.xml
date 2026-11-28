@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/continuous_previous" android:title="@string/continuous_previous" />
+    <item android:id="@+id/continuous_next" android:title="@string/continuous_next" />
+    <item android:id="@+id/menu_item_toc_action_bar" android:title="@string/reader_toc_action" />
+    <item android:id="@+id/menu_item_evernote_action_bar" android:title="@string/action_save_to_evernote" />
+</menu>

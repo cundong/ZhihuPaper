@@ -6,10 +6,13 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Converts the untrusted article body into safe, reader-ready markup.
@@ -22,13 +25,22 @@ public final class ArticleHtmlRenderer {
     private static final int MIN_TEXT_ZOOM = 100;
     private static final int MAX_TEXT_ZOOM = 200;
     private static final int MAX_SECTION_TITLE_LENGTH = 80;
+    private static final Pattern ZHIHU_PROMPT = Pattern.compile(
+            "(?:进入「?知乎」?查看(?:原文|(?:相关)?讨论)?|查看知乎(?:原文|(?:相关)?讨论))");
 
     private ArticleHtmlRenderer() {
     }
 
     public static RenderedArticle render(String articleBody) {
         Document document = Jsoup.parseBodyFragment(articleBody == null ? "" : articleBody);
-        document.select("script, iframe, object, embed, form, input, button, select, textarea")
+        List<Section> sections = prepareBody(document);
+        return new RenderedArticle(document.body().html(), sections);
+    }
+
+    /** Sanitizes and indexes the same DOM the reader subsequently decorates. */
+    static List<Section> prepareBody(Document document) {
+        document.select("script, iframe, object, embed, form, input, button, select, textarea,"
+                + " .meta a.originUrl, .view-more:not(.content .view-more)")
                 .remove();
 
         for (Element element : document.getAllElements()) {
@@ -46,6 +58,10 @@ public final class ArticleHtmlRenderer {
             }
 
             if ("a".equals(element.tagName()) && element.hasAttr("href")) {
+                if (ZHIHU_PROMPT.matcher(element.text()).matches() && linksToZhihu(element.attr("href"))) {
+                    element.remove();
+                    continue;
+                }
                 element.attr("rel", "noopener noreferrer");
                 element.removeAttr("target");
             }
@@ -65,7 +81,19 @@ public final class ArticleHtmlRenderer {
             sections.add(new Section(id, title));
         }
 
-        return new RenderedArticle(document.body().html(), sections);
+        return sections;
+    }
+
+    private static boolean linksToZhihu(String href) {
+        try {
+            URI uri = new URI(href.trim());
+            String host = uri.getHost();
+            return "zhihu".equalsIgnoreCase(uri.getScheme()) || "zhihudaily".equalsIgnoreCase(uri.getScheme())
+                    || (host != null && ("zhihu.com".equalsIgnoreCase(host)
+                    || host.toLowerCase(Locale.ROOT).endsWith(".zhihu.com")));
+        } catch (URISyntaxException ignored) {
+            return false;
+        }
     }
 
     public static int textZoomForFontScale(float fontScale) {

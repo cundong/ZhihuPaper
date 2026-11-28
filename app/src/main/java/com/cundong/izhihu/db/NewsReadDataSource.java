@@ -1,8 +1,12 @@
 package com.cundong.izhihu.db;
 
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import android.content.ContentValues;
+import android.text.TextUtils;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
@@ -70,23 +74,22 @@ public final class NewsReadDataSource extends BaseDataSource {
 	}
 
 	/** Existing list-screen API; IDs remain strings so malformed legacy values cannot crash it. */
-	public ArrayList<String> getNewsReadList() {
-		ArrayList<String> newsList = new ArrayList<String>();
-		Cursor cursor = null;
-		try {
-			cursor = database.query(DatabaseHelper.READ_TABLE_NAME,
-					new String[] { DatabaseHelper.READ_COLUMN_NEWSID }, null, null, null, null, null);
-			while (cursor.moveToNext()) {
-				String newsId = cursor.getString(cursor.getColumnIndexOrThrow(
-						DatabaseHelper.READ_COLUMN_NEWSID));
-				if (newsId != null) {
-					newsList.add(newsId);
+	public Set<String> getReadNewsIds(List<String> newsIds) {
+		Set<String> readIds = new HashSet<>();
+		String key = DatabaseHelper.READ_COLUMN_NEWSID;
+		// Older Android SQLite builds accept at most 999 bind parameters.
+		final int batchSize = 999;
+		for (int start = 0; start < newsIds.size(); start += batchSize) {
+			List<String> batch = newsIds.subList(start, Math.min(start + batchSize, newsIds.size()));
+			String placeholders = TextUtils.join(",", Collections.nCopies(batch.size(), "?"));
+			try (Cursor cursor = database.query(DatabaseHelper.READ_TABLE_NAME, new String[] {key},
+					key + " IN (" + placeholders + ")", batch.toArray(new String[0]), null, null, null)) {
+				while (cursor.moveToNext()) {
+					readIds.add(cursor.getString(0));
 				}
 			}
-		} finally {
-			close(cursor);
 		}
-		return newsList;
+		return readIds;
 	}
 
 	/** Creates a read marker when needed, then stores a clamped 0..1 reading position. */

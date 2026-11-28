@@ -6,28 +6,26 @@ import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.TextView;
+import android.widget.ImageButton;
+import android.graphics.Color;
 import android.widget.Toast;
 
-import androidx.appcompat.widget.ShareActionProvider;
-import androidx.core.view.MenuItemCompat;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import com.cundong.izhihu.R;
 import com.cundong.izhihu.ZhihuApplication;
 import com.cundong.izhihu.entity.NewsDetailEntity;
 import com.cundong.izhihu.entity.NewsListEntity.NewsEntity;
-import com.cundong.izhihu.entity.LibraryItemEntity;
-import com.cundong.izhihu.entity.HighlightEntity;
 import com.cundong.izhihu.fragment.NewsDetailFragment;
 import com.cundong.izhihu.fragment.NewsDetailFragment.OnContentLoadListener;
 import com.cundong.izhihu.task.BackgroundTask;
@@ -35,7 +33,6 @@ import com.cundong.izhihu.util.ListUtils;
 import com.cundong.izhihu.util.EvernoteShareUtils;
 import com.cundong.izhihu.util.NewsUrlUtils;
 import com.cundong.izhihu.util.ArticleHtmlRenderer;
-import com.cundong.izhihu.util.LibraryInputUtils;
 import com.cundong.izhihu.util.ReadingQueue;
 
 import java.util.ArrayList;
@@ -49,10 +46,9 @@ import java.util.List;
  */
 public class NewsDetailActivity extends BaseActivity implements OnContentLoadListener {
 
-	private Menu mOptionsMenu;
-	private MenuItem mFavActionItem;
-	private MaterialButton mPreviousButton;
-	private MaterialButton mNextButton;
+	private ImageButton mFavoriteButton;
+	private float swipeStartX, swipeStartY;
+	private boolean canSwipeArticle;
 	private List<ArticleHtmlRenderer.Section> mSections =
 			new ArrayList<ArticleHtmlRenderer.Section>();
 	private ReadingQueue.Item mPreviousItem;
@@ -72,16 +68,34 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 
 		super.onCreate(savedInstanceState);
 
-		// activity_detail.xml stacks the toolbar over the content, which is what
-		// Window.FEATURE_ACTION_BAR_OVERLAY used to do under ActionBarSherlock.
-		setupToolbar(R.layout.activity_detail, true);
-		if (getSupportActionBar() != null) {
-			getSupportActionBar().setTitle("");
-		}
-		mPreviousButton = findViewById(R.id.continuous_previous);
-		mNextButton = findViewById(R.id.continuous_next);
-		mPreviousButton.setOnClickListener(view -> navigateToNeighbor(mPreviousItem, false));
-		mNextButton.setOnClickListener(view -> navigateToNeighbor(mNextItem, true));
+		setContentView(R.layout.activity_detail);
+		View root = findViewById(R.id.reader_root);
+		int barColor = ContextCompat.getColor(this, isDarkTheme
+				? R.color.reader_actions_dark : R.color.reader_actions_light);
+		root.setBackgroundColor(barColor);
+		View statusSurface = findViewById(R.id.reader_status_surface);
+		getWindow().setStatusBarColor(Color.TRANSPARENT);
+		getWindow().setNavigationBarColor(barColor);
+		ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+					| WindowInsetsCompat.Type.displayCutout());
+			view.setPadding(bars.left, 0, bars.right, bars.bottom);
+			android.view.ViewGroup.LayoutParams params = statusSurface.getLayoutParams();
+			params.height = bars.top;
+			statusSurface.setLayoutParams(params);
+			return insets;
+		});
+		ViewCompat.requestApplyInsets(root);
+		findViewById(R.id.reader_back).setOnClickListener(view -> finish());
+		findViewById(R.id.reader_menu).setOnClickListener(this::showReaderActions);
+		mFavoriteButton = findViewById(R.id.reader_favorite);
+		mFavoriteButton.setOnClickListener(view -> toggleFavorite());
+		findViewById(R.id.reader_share).setOnClickListener(view -> {
+			Intent share = prepareIntent();
+			if (!TextUtils.isEmpty(share.getStringExtra(Intent.EXTRA_TEXT))) {
+				startActivity(Intent.createChooser(share, getString(R.string.action_bar_share_with)));
+			}
+		});
 
 		if (savedInstanceState == null) {
 			mPreviousItem = ReadingQueue.get(getIntent(), ReadingQueue.EXTRA_PREVIOUS);
@@ -113,7 +127,6 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 		}
 
 		updateReadingWindow(mPreviousItem, mNextItem);
-		updateContinuousNavigation();
 		
 		if (savedInstanceState == null) {
 			Bundle bundle = new Bundle();
@@ -149,7 +162,7 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 	protected void onResume() {
 		super.onResume();
 		
-		updateCreateMenu();
+		updateReaderActions();
 	}
 
 	@Override
@@ -168,64 +181,81 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 	}
 	
 	@Override
-	public boolean onOptionsItemSelected(MenuItem item) {
-		if (item.getItemId() == R.id.menu_item_library_action_bar) {
-			loadAndShowLibraryEditor();
-			return true;
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				swipeStartX = event.getX();
+				swipeStartY = event.getY();
+				View article = findViewById(R.id.webview);
+				int[] position = new int[2];
+				if (article != null) {
+					article.getLocationOnScreen(position);
+				}
+				canSwipeArticle = article != null && article.isShown()
+						&& event.getRawY() >= position[1] && event.getRawY() < position[1] + article.getHeight()
+						&& !article.canScrollHorizontally(-1) && !article.canScrollHorizontally(1);
+				break;
+			case MotionEvent.ACTION_POINTER_DOWN:
+			case MotionEvent.ACTION_CANCEL:
+				canSwipeArticle = false;
+				break;
+			case MotionEvent.ACTION_UP:
+				float distance = event.getX() - swipeStartX;
+				float absoluteDistance = Math.abs(distance);
+				if (canSwipeArticle && absoluteDistance > 72 * getResources().getDisplayMetrics().density
+						&& absoluteDistance > 2 * Math.abs(event.getY() - swipeStartY)
+						&& event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()) {
+					boolean movingNext = distance < 0;
+					ReadingQueue.Item target = movingNext ? mNextItem : mPreviousItem;
+					if (target != null) {
+						MotionEvent cancel = MotionEvent.obtain(event);
+						cancel.setAction(MotionEvent.ACTION_CANCEL);
+						super.dispatchTouchEvent(cancel);
+						cancel.recycle();
+						canSwipeArticle = false;
+						navigateToNeighbor(target, movingNext);
+						return true;
+					}
+				}
+				canSwipeArticle = false;
+				break;
+			default:
+				break;
 		}
-
-		if (item.getItemId() == R.id.menu_item_toc_action_bar) {
-			showTableOfContents();
-			return true;
-		}
-
-		if (item.getItemId() == R.id.menu_item_evernote_action_bar) {
-			shareToEvernote();
-			return true;
-		}
-
-		if (item.getItemId() == R.id.menu_item_fav_action_bar) {
-			toggleFavorite();
-			return true;
-		}
-
-		return super.onOptionsItemSelected(item);
+		return super.dispatchTouchEvent(event);
 	}
-	
-	@Override
-	public boolean onCreateOptionsMenu(Menu menu) {
 
-		mOptionsMenu = menu;
-
-		// Inflate your menu.
-		getMenuInflater().inflate(R.menu.share_action_provider, menu);
-
-		// Set file with share history to the provider and set the share intent.
-		MenuItem shareActionItem = menu.findItem(R.id.menu_item_share_action_provider_action_bar);
-		ShareActionProvider actionProvider =
-				(ShareActionProvider) MenuItemCompat.getActionProvider(shareActionItem);
-		if (actionProvider != null) {
-			actionProvider.setShareHistoryFileName(ShareActionProvider.DEFAULT_SHARE_HISTORY_FILE_NAME);
-			actionProvider.setShareIntent(prepareIntent());
-		}
-
-		mFavActionItem = menu.findItem(R.id.menu_item_fav_action_bar);
-		MenuItem tocItem = menu.findItem(R.id.menu_item_toc_action_bar);
-		tocItem.setVisible(mSections.size() >= 2);
-
-		if (isInFavorite) {
-			mFavActionItem.setIcon(R.drawable.ic_action_favorite_filled);
-			mFavActionItem.setTitle(R.string.actionbar_item_fav_cancel);
-		} else {
-			mFavActionItem.setIcon(R.drawable.ic_action_favorite_outline);
-			mFavActionItem.setTitle(R.string.actionbar_item_fav_add);
-		}
-
-		return true;
+	private void showReaderActions(View anchor) {
+		PopupMenu menu = new PopupMenu(this, anchor);
+		menu.inflate(R.menu.reader_actions);
+		menu.getMenu().findItem(R.id.continuous_previous).setEnabled(mPreviousItem != null);
+		menu.getMenu().findItem(R.id.continuous_next).setEnabled(mNextItem != null);
+		menu.getMenu().findItem(R.id.menu_item_toc_action_bar).setVisible(mSections.size() >= 2);
+		menu.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id == R.id.continuous_previous) {
+				navigateToNeighbor(mPreviousItem, false);
+			} else if (id == R.id.continuous_next) {
+				navigateToNeighbor(mNextItem, true);
+			} else if (id == R.id.menu_item_toc_action_bar) {
+				showTableOfContents();
+			} else if (id == R.id.menu_item_evernote_action_bar) {
+				shareToEvernote();
+			} else {
+				return false;
+			}
+			return true;
+		});
+		menu.show();
 	}
-	
-	private void updateCreateMenu() {
-		invalidateOptionsMenu();
+
+	private void updateReaderActions() {
+		mFavoriteButton.setImageResource(isInFavorite
+				? R.drawable.reader_star_filled : R.drawable.reader_star);
+		mFavoriteButton.setContentDescription(getString(isInFavorite
+				? R.string.actionbar_item_fav_cancel : R.string.actionbar_item_fav_add));
+		mFavoriteButton.setEnabled(true);
+		findViewById(R.id.reader_share).setEnabled(!TextUtils.isEmpty(getArticleShareUrl()));
 	}
 
 	private void updateReadingWindow(ReadingQueue.Item fallbackPrevious,
@@ -236,30 +266,6 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 		mNextItem = window.getNext();
 	}
 
-	private void updateContinuousNavigation() {
-		if (mPreviousButton == null || mNextButton == null) {
-			return;
-		}
-		mPreviousButton.setEnabled(mPreviousItem != null);
-		mPreviousButton.setContentDescription(mPreviousItem == null
-				? getString(R.string.continuous_first_boundary)
-				: getString(R.string.continuous_previous_description,
-						safeContinuousTitle(mPreviousItem)));
-		mNextButton.setEnabled(mNextItem != null);
-		mNextButton.setContentDescription(mNextItem == null
-				? getString(R.string.continuous_last_boundary)
-				: getString(R.string.continuous_next_description,
-						safeContinuousTitle(mNextItem)));
-	}
-
-	private String safeContinuousTitle(ReadingQueue.Item item) {
-		if (item == null) {
-			return "";
-		}
-		return TextUtils.isEmpty(item.getTitle())
-				? String.valueOf(item.getId()) : item.getTitle();
-	}
-
 	private void navigateToNeighbor(ReadingQueue.Item target, boolean movingNext) {
 		if (target == null || target.getId() <= 0L || target.getId() == mNewsId) {
 			return;
@@ -267,6 +273,7 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 
 		ReadingQueue.Item oldCurrent = currentQueueItem();
 		mNewsId = target.getId();
+		onArticleScrolled(mNewsId, 0);
 		mNewsEntity = toNewsEntity(target);
 		mNewsDetailEntity = null;
 		mSections = new ArrayList<ArticleHtmlRenderer.Section>();
@@ -274,8 +281,7 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 
 		updateReadingWindow(movingNext ? oldCurrent : null,
 				movingNext ? null : oldCurrent);
-		updateContinuousNavigation();
-		updateCreateMenu();
+		updateReaderActions();
 
 		Bundle bundle = new Bundle();
 		bundle.putLong("id", mNewsId);
@@ -387,9 +393,7 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 			Toast.makeText(this, R.string.fav_add_fail, Toast.LENGTH_SHORT).show();
 			return;
 		}
-		if (mFavActionItem != null) {
-			mFavActionItem.setEnabled(false);
-		}
+		mFavoriteButton.setEnabled(false);
 		mFavoriteMutationTask = trackActivityTask(new BackgroundTask<Void, Void, Boolean>() {
 			@Override
 			protected Boolean doInBackground(List<Void> params) {
@@ -416,34 +420,29 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 					Toast.makeText(NewsDetailActivity.this, R.string.fav_add_fail,
 							Toast.LENGTH_SHORT).show();
 				}
-				updateCreateMenu();
+				updateReaderActions();
 			}
 		});
 		mFavoriteMutationTask.executeOnExecutor(BackgroundTask.THREAD_POOL_EXECUTOR);
 	}
 
 	@Override
-	public void onComplete(NewsDetailEntity newsDetailEntity) {
+	public void onArticleScrolled(long id, float pastCover) {
+		if (id == mNewsId) {
+			findViewById(R.id.reader_status_surface).setAlpha(pastCover);
+		}
+	}
+
+	@Override
+	public void onComplete(NewsDetailEntity newsDetailEntity, List<ArticleHtmlRenderer.Section> sections) {
 		// A previous fragment may finish after the reader has already moved on.
 		// Never let that stale response replace the active article's share/library state.
 		if (newsDetailEntity == null || newsDetailEntity.id != mNewsId) {
 			return;
 		}
 		mNewsDetailEntity = newsDetailEntity;
-		updateCreateMenu();
-	}
-
-	@Override
-	public void onTableOfContentsChanged(List<ArticleHtmlRenderer.Section> sections) {
-		// onComplete is invoked immediately before this callback. If the detail did not match,
-		// this table of contents also belongs to a fragment that is no longer active.
-		if (mNewsDetailEntity == null || mNewsDetailEntity.id != mNewsId) {
-			return;
-		}
-		mSections = sections == null
-				? new ArrayList<ArticleHtmlRenderer.Section>()
-				: new ArrayList<ArticleHtmlRenderer.Section>(sections);
-		updateCreateMenu();
+		mSections = sections;
+		updateReaderActions();
 	}
 
 	private void showTableOfContents() {
@@ -468,203 +467,6 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 				.show();
 	}
 
-	private void loadAndShowLibraryEditor() {
-		final long requestedNewsId = mNewsId;
-		executeActivityTask(new BackgroundTask<Void, Void, LibraryItemEntity>() {
-			@Override
-			protected LibraryItemEntity doInBackground(java.util.List<Void> params) {
-				return ZhihuApplication.getNewsFavoriteDataSource()
-						.getLibraryItem(String.valueOf(requestedNewsId));
-			}
-
-			@Override
-			protected void onPostExecute(LibraryItemEntity result) {
-				if (!isFinishing() && requestedNewsId == mNewsId) {
-					showLibraryEditor(result);
-				}
-			}
-		});
-	}
-
-	private void showLibraryEditor(LibraryItemEntity currentItem) {
-		View content = LayoutInflater.from(this).inflate(R.layout.dialog_library_item, null);
-		SwitchMaterial readLater = content.findViewById(R.id.library_read_later);
-		EditText note = content.findViewById(R.id.library_note);
-		EditText tags = content.findViewById(R.id.library_tags);
-		content.findViewById(R.id.library_highlights).setOnClickListener(
-				view -> loadAndShowHighlights());
-		if (currentItem != null) {
-			readLater.setChecked(currentItem.readLater);
-			note.setText(currentItem.note);
-			tags.setText(LibraryInputUtils.formatTags(currentItem.tags));
-		}
-
-		new MaterialAlertDialogBuilder(this)
-				.setTitle(R.string.library_action_edit)
-				.setView(content)
-				.setNeutralButton(R.string.library_quote_action,
-						(dialog, which) -> requestQuoteFromArticle())
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton(R.string.library_save, (dialog, which) ->
-						saveLibraryItem(readLater.isChecked(),
-								note.getText() == null ? "" : note.getText().toString(),
-								tags.getText() == null ? "" : tags.getText().toString()))
-				.show();
-	}
-
-	private void loadAndShowHighlights() {
-		final long requestedNewsId = mNewsId;
-		executeActivityTask(new BackgroundTask<Void, Void, ArrayList<HighlightEntity>>() {
-			@Override
-			protected ArrayList<HighlightEntity> doInBackground(List<Void> params) {
-				return ZhihuApplication.getNewsFavoriteDataSource()
-						.getHighlights(String.valueOf(requestedNewsId));
-			}
-
-			@Override
-			protected void onPostExecute(ArrayList<HighlightEntity> highlights) {
-				if (!isFinishing() && requestedNewsId == mNewsId) {
-					showHighlights(highlights);
-				}
-			}
-		});
-	}
-
-	private void showHighlights(final ArrayList<HighlightEntity> highlights) {
-		if (highlights == null || highlights.isEmpty()) {
-			new MaterialAlertDialogBuilder(this)
-					.setTitle(R.string.library_highlights_title)
-					.setMessage(R.string.library_highlights_empty)
-					.setPositiveButton(android.R.string.ok, null)
-					.show();
-			return;
-		}
-		CharSequence[] labels = new CharSequence[highlights.size()];
-		for (int i = 0; i < highlights.size(); i++) {
-			HighlightEntity highlight = highlights.get(i);
-			labels[i] = TextUtils.isEmpty(highlight.note)
-					? highlight.quote : highlight.quote + "\n— " + highlight.note;
-		}
-		new MaterialAlertDialogBuilder(this)
-				.setTitle(R.string.library_highlights_title)
-				.setItems(labels, (dialog, which) -> confirmDeleteHighlight(highlights.get(which)))
-				.setNegativeButton(android.R.string.cancel, null)
-				.show();
-	}
-
-	private void confirmDeleteHighlight(final HighlightEntity highlight) {
-		new MaterialAlertDialogBuilder(this)
-				.setMessage(highlight.quote)
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton(R.string.library_highlight_delete, (dialog, which) ->
-						executeActivityTask(new BackgroundTask<Void, Void, Boolean>() {
-							@Override
-							protected Boolean doInBackground(List<Void> params) {
-								return ZhihuApplication.getNewsFavoriteDataSource()
-										.deleteHighlight(highlight.id);
-							}
-
-							@Override
-							protected void onPostExecute(Boolean deleted) {
-								if (Boolean.TRUE.equals(deleted)) {
-									Toast.makeText(NewsDetailActivity.this,
-											R.string.library_highlight_deleted,
-											Toast.LENGTH_SHORT).show();
-								}
-							}
-						}))
-				.show();
-	}
-
-	private void saveLibraryItem(boolean readLater, String note, String tagsText) {
-		final long newsId = mNewsId;
-		final String title = getArticleTitle();
-		final String shareUrl = getArticleShareUrl();
-		final String logo = mNewsDetailEntity != null ? mNewsDetailEntity.image
-				: mNewsEntity == null || ListUtils.isEmpty(mNewsEntity.images)
-				? null : mNewsEntity.images.get(0);
-		final String body = mNewsDetailEntity == null ? null : mNewsDetailEntity.body;
-		final List<String> tags = LibraryInputUtils.parseTags(tagsText);
-
-		executeActivityTask(new BackgroundTask<Void, Void, Boolean>() {
-			@Override
-			protected Boolean doInBackground(java.util.List<Void> params) {
-				String id = String.valueOf(newsId);
-				return ZhihuApplication.getNewsFavoriteDataSource()
-						.saveLibraryItemAtomically(id, title, logo, shareUrl,
-								readLater, note, tags, body);
-			}
-
-			@Override
-			protected void onPostExecute(Boolean saved) {
-				Toast.makeText(NewsDetailActivity.this, saved
-						? R.string.library_saved : R.string.library_save_failed,
-						Toast.LENGTH_SHORT).show();
-			}
-		});
-	}
-
-	private void requestQuoteFromArticle() {
-		NewsDetailFragment fragment = getDetailFragment();
-		if (fragment == null) {
-			Toast.makeText(this, R.string.library_quote_empty, Toast.LENGTH_SHORT).show();
-			return;
-		}
-		fragment.requestSelectedText(selectedText -> {
-			String quote = LibraryInputUtils.normalizeQuote(selectedText);
-			if (TextUtils.isEmpty(quote)) {
-				Toast.makeText(this, R.string.library_quote_empty, Toast.LENGTH_SHORT).show();
-				return;
-			}
-			showQuoteEditor(quote);
-		});
-	}
-
-	private void showQuoteEditor(final String quote) {
-		View content = LayoutInflater.from(this).inflate(R.layout.dialog_library_quote, null);
-		((TextView) content.findViewById(R.id.library_quote)).setText(quote);
-		EditText note = content.findViewById(R.id.library_quote_note);
-		new MaterialAlertDialogBuilder(this)
-				.setTitle(R.string.library_quote_action)
-				.setView(content)
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton(R.string.library_save, (dialog, which) ->
-						saveQuote(quote, note.getText() == null
-								? "" : note.getText().toString()))
-				.show();
-	}
-
-	private void saveQuote(final String quote, final String note) {
-		final long newsId = mNewsId;
-		final String title = getArticleTitle();
-		final String shareUrl = getArticleShareUrl();
-		final String image = mNewsDetailEntity == null ? null : mNewsDetailEntity.image;
-		executeActivityTask(new BackgroundTask<Void, Void, Long>() {
-			@Override
-			protected Long doInBackground(java.util.List<Void> params) {
-				String id = String.valueOf(newsId);
-				ZhihuApplication.getNewsFavoriteDataSource().ensureItem(
-						id, title, image, shareUrl);
-				return ZhihuApplication.getNewsFavoriteDataSource()
-						.addHighlight(id, quote, note, -1, -1);
-			}
-
-			@Override
-			protected void onPostExecute(Long highlightId) {
-				Toast.makeText(NewsDetailActivity.this,
-						highlightId != null && highlightId > 0
-								? R.string.library_quote_saved : R.string.library_save_failed,
-						Toast.LENGTH_SHORT).show();
-			}
-		});
-	}
-
-	private NewsDetailFragment getDetailFragment() {
-		Fragment fragment = getSupportFragmentManager()
-				.findFragmentById(R.id.content_container);
-		return fragment instanceof NewsDetailFragment ? (NewsDetailFragment) fragment : null;
-	}
-	
 	//获取当前新闻是否已被收藏过
 	private class FavoriteStatusGetTask extends BackgroundTask<Void, Void, Boolean> {
 		private final long requestedNewsId;
@@ -688,7 +490,7 @@ public class NewsDetailActivity extends BaseActivity implements OnContentLoadLis
 			if (requestedNewsId == mNewsId && generation == mFavoriteGeneration
 					&& !isFinishing() && !isDestroyed()) {
 				isInFavorite = result;
-				updateCreateMenu();
+				updateReaderActions();
 			}
 		}
 	}

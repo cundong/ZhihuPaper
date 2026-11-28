@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?attr/colorSurface" android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar" style="@style/LibraryToolbar" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:scrollbars="none">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center_horizontal">
+            <TextView
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="96dp"
+                android:text="@string/library_profile_title" android:textSize="24sp"
+                android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="48dp" android:orientation="horizontal"
+                android:baselineAligned="false">
+                <LinearLayout
+                    android:id="@+id/library_profile_favorites" style="@style/LibraryActionGroup"
+                    android:minWidth="72dp" android:minHeight="72dp">
+                    <ImageView
+                        android:layout_width="52dp" android:layout_height="52dp"
+                        android:background="@drawable/library_favorite_circle" android:padding="13dp" app:tint="@android:color/white"
+                        android:importantForAccessibility="no" android:src="@drawable/library_bookmark" />
+                    <TextView
+                        style="@style/LibraryActionLabel" android:text="@string/library_profile_favorites" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/library_profile_download" style="@style/LibraryActionGroup"
+                    android:minWidth="72dp" android:minHeight="72dp">
+                    <ImageView
+                        android:layout_width="52dp" android:layout_height="52dp"
+                        android:background="@drawable/library_offline_circle" android:padding="13dp" app:tint="@android:color/white"
+                        android:importantForAccessibility="no" android:src="@drawable/library_download" />
+                    <TextView
+                        style="@style/LibraryActionLabel" android:text="@string/library_profile_download" />
+                </LinearLayout>
+            </LinearLayout>
+            <Space android:layout_width="1dp" android:layout_height="12dp" android:layout_weight="1"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="28dp" android:orientation="horizontal"
+                android:baselineAligned="false" android:gravity="center_vertical">
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                <LinearLayout
+                    android:id="@+id/library_profile_theme" style="@style/LibraryActionGroup"
+                    android:minWidth="80dp" android:minHeight="80dp">
+                    <ImageView
+                        android:id="@+id/library_theme_icon"
+                        android:layout_width="32dp" android:layout_height="32dp"
+                        android:importantForAccessibility="no" android:src="@drawable/library_moon" />
+                    <TextView android:id="@+id/library_theme_label"
+                        style="@style/LibraryActionLabel" android:text="@string/setting_dark_theme_title" />
+                </LinearLayout>
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                <LinearLayout
+                    android:id="@+id/library_profile_settings" style="@style/LibraryActionGroup"
+                    android:minWidth="80dp" android:minHeight="80dp">
+                    <ImageView
+                        android:layout_width="32dp" android:layout_height="32dp"
+                        android:importantForAccessibility="no" android:src="@drawable/library_settings" />
+                    <TextView
+                        style="@style/LibraryActionLabel" android:text="@string/library_profile_settings" />
+                </LinearLayout>
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

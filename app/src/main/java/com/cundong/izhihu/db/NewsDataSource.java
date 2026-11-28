@@ -11,6 +11,7 @@ import com.cundong.izhihu.Constants;
 import com.cundong.izhihu.entity.NewsListEntity;
 import com.cundong.izhihu.entity.NewsListEntity.NewsEntity;
 import com.cundong.izhihu.util.GsonUtils;
+import com.cundong.izhihu.http.NewsApiClient;
 
 /**
  * 类说明： 	新闻列表数据表，数据库帮助类
@@ -32,18 +33,13 @@ public final class NewsDataSource extends BaseDataSource {
 		database = dbHelper.getWritableDatabase();
 	}
 
-	private ArrayList<NewsEntity> insertDailyNewsList(int type, String key, String content) {
+	private void insertDailyNewsList(int type, String key, String content) {
 		ContentValues values = new ContentValues();
 		values.put(DatabaseHelper.NEWS_COLUMN_TYPE, type);
 		values.put(DatabaseHelper.NEWS_COLUMN_KEY, key);
 		values.put(DatabaseHelper.NEWS_COLUMN_CONTENT, content);
 
-		long insertId = database.insert(DatabaseHelper.NEWS_TABLE_NAME, null, values);
-		Cursor cursor = database.query(DatabaseHelper.NEWS_TABLE_NAME, allColumns,
-				DatabaseHelper.NEWS_COLUMN_ID + " = ?", new String[] { String.valueOf(insertId) }, null, null, null);
-		ArrayList<NewsEntity> newsList = cursorToNewsList(cursor);
-		cursor.close();
-		return newsList;
+		database.insert(DatabaseHelper.NEWS_TABLE_NAME, null, values);
 	}
 
 	private void updateNewsList(int type, String key, String content) {
@@ -128,23 +124,15 @@ public final class NewsDataSource extends BaseDataSource {
 	 * 
 	 * @return
 	 */
-	public NewsListEntity getLatestNews() {
-
-		NewsListEntity newsListEntity = null;
-
-		String orderBy = DatabaseHelper.NEWS_COLUMN_KEY + " desc";
-
-		Cursor cursor = database.query(DatabaseHelper.NEWS_TABLE_NAME, allColumns,
-				DatabaseHelper.NEWS_COLUMN_TYPE + " = ?", new String[] { String.valueOf(Constants.NEWS_LIST) }, null, null, orderBy);
-
-		if (cursor != null && cursor.getCount() > 0 && cursor.moveToFirst()) {
-			String content = cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.NEWS_COLUMN_CONTENT));
-			newsListEntity = (NewsListEntity) GsonUtils.getEntity(content, NewsListEntity.class);
+	public NewsListEntity getLatestNews() throws NewsApiClient.InvalidPayloadException {
+		String keyColumn = DatabaseHelper.NEWS_COLUMN_KEY;
+		String contentColumn = DatabaseHelper.NEWS_COLUMN_CONTENT;
+		try (Cursor cursor = database.query(DatabaseHelper.NEWS_TABLE_NAME,
+				new String[] { keyColumn, contentColumn }, DatabaseHelper.NEWS_COLUMN_TYPE + " = ?",
+				new String[] { String.valueOf(Constants.NEWS_LIST) }, null, null, keyColumn + " DESC", "1")) {
+			if (!cursor.moveToFirst()) return null;
+			return NewsApiClient.parseNewsList(cursor.getString(1), cursor.getString(0)).entity;
 		}
-		
-		cursor.close();
-
-		return newsListEntity;
 	}
 
 	/**

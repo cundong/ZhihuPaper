@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A compact jade-dragon seal, with a folded page in the mane. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="34dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="?attr/feedProfileDisc"
+        android:pathData="M20,0a20,20 0,1 1,0 40a20,20 0,1 1,0 -40Z" />
+    <path
+        android:fillColor="?attr/feedProfileInk"
+        android:pathData="M9.2,7.7Q12.6,10.1 16.9,8.8C20.9,7.7 24.8,8.8 27.1,11.5L30.8,12.3Q32.2,12.7 31.6,14.1L30.2,16.8Q29.7,17.8 28.5,17.5L24.3,16.2Q22.6,13.6 19.6,13.7C14.6,13.8 11.3,17.6 11.8,22.5C12.4,27.5 17.3,30.6 22.1,29.4Q26.1,28.4 28.2,24.7Q28.7,23.7 29.5,24.2Q30,24.6 29.6,25.8C27.8,31.6 22,34.3 16.5,32.9C9.8,31.3 5.8,25 7.1,18.6Q7.8,15.3 10.3,12.8Q8.1,11.3 9.2,7.7Z" />
+    <path
+        android:fillColor="?attr/feedProfileDisc"
+        android:pathData="M10.4,10.3Q13.1,11.5 16.9,10.4Q14.4,12.9 11.5,12.3Z M25.1,12.1a0.83,0.83 0,1 0,1.66 0a0.83,0.83 0,1 0,-1.66 0Z" />
+</vector>

@@ -1,15 +1,8 @@
 package com.cundong.izhihu.fragment;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 import org.json.JSONObject;
-import org.json.JSONArray;
-import org.json.JSONException;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
@@ -18,7 +11,6 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import androidx.preference.PreferenceManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -38,23 +30,19 @@ import android.widget.ProgressBar;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.core.content.ContextCompat;
 
-import com.cundong.izhihu.Constants;
 import com.cundong.izhihu.R;
-import com.cundong.izhihu.ZhihuApplication;
 import com.cundong.izhihu.activity.NewsDetailImageActivity;
 import com.cundong.izhihu.entity.NewsDetailEntity;
 import com.cundong.izhihu.task.DetailImageDownloadTask;
 import com.cundong.izhihu.task.GetNewsDetailTask;
-import com.cundong.izhihu.task.BackgroundTask;
 import com.cundong.izhihu.task.ResponseListener;
-import com.cundong.izhihu.util.AssetsUtils;
 import com.cundong.izhihu.util.ArticleHtmlRenderer;
-import com.cundong.izhihu.util.GsonUtils;
 import com.cundong.izhihu.util.NetWorkHelper;
 import com.cundong.izhihu.util.NewsUrlUtils;
+import com.cundong.izhihu.util.ReaderPage;
+import com.cundong.izhihu.task.BackgroundTask;
 import com.cundong.izhihu.util.ReaderProgress;
 import com.cundong.izhihu.util.ZhihuUtils;
-import com.cundong.izhihu.http.NewsApiClient;
 
 /**
  * 类说明： 	新闻详情页Fragment
@@ -62,26 +50,22 @@ import com.cundong.izhihu.http.NewsApiClient;
  * @date 	2014-9-20
  * @version 1.0
  */
-public class NewsDetailFragment extends BaseFragment implements
-		ResponseListener {
+public class NewsDetailFragment extends BaseFragment implements GetNewsDetailTask.Listener {
 	
 	private ProgressBar mProgressBar;
 	private WebView mWebView;
 	private View mErrorContainer;
-	private WebViewAssetLoader mAssetLoader;
+	private int mPageRevision;
+	private String mDocumentUrl;
+	private boolean mRetryImages;
+	private ViewTreeObserver.OnGlobalLayoutListener mRestoreLayoutListener;
 	private static final String APP_ASSET_HOST = "appassets.androidplatform.net";
-	private static final String APP_ASSET_BASE_URL = "https://" + APP_ASSET_HOST + "/assets/www/";
 
 	private long mNewsId = 0;
-	private NewsDetailEntity mNewsDetailEntity = null;
-	private ArrayList<String> mDetailImageList = new ArrayList<String>();
-	private ArrayList<ArticleHtmlRenderer.Section> mSections =
-			new ArrayList<ArticleHtmlRenderer.Section>();
-	private boolean mHasContent;
-	private boolean mProgressRestored;
+	private String[] mDetailImageUrls;
+	private String mRenderedContent;
 	private int mPendingProgress;
 	private DetailImageDownloadTask mImageDownloadTask;
-	private LoadCacheDetailTask mCacheDetailTask;
 	private GetNewsDetailTask mDetailTask;
 	// Keeps the weak task callback alive exactly as long as this view lifecycle.
 	private ResponseListener mImageDownloadListener;
@@ -114,6 +98,12 @@ public class NewsDetailFragment extends BaseFragment implements
 		mPullToRefreshLayout = (SwipeRefreshLayout) rootView.findViewById(R.id.ptr_layout);
 		WebView webView = rootView.findViewById(R.id.webview);
 		mWebView = webView;
+		webView.getViewTreeObserver().addOnScrollChangedListener(() -> {
+			if (mListener != null && webView.getWidth() > 0) {
+				float screenWidths = webView.getScrollY() / (float) webView.getWidth();
+				mListener.onArticleScrolled(mNewsId, Math.max(0f, Math.min(1f, (screenWidths - .75f) * 5f)));
+			}
+		});
 		// The direct child is the container shared with the progress and error views.
 		mPullToRefreshLayout.setOnChildScrollUpCallback((layout, child) -> webView.canScrollVertically(-1));
 		mErrorContainer = rootView.findViewById(R.id.detail_error_container);
@@ -124,7 +114,7 @@ public class NewsDetailFragment extends BaseFragment implements
 			}
 		});
 		java.io.File imageCacheDir = ZhihuUtils.getDetailImageCacheDir(getActivity());
-		mAssetLoader = new WebViewAssetLoader.Builder()
+		WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
 				.addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(getActivity()))
 				.addPathHandler("/cache/", new WebViewAssetLoader.InternalStoragePathHandler(
 						getActivity(), imageCacheDir))
@@ -133,8 +123,7 @@ public class NewsDetailFragment extends BaseFragment implements
 		setUpWebViewDefaults(mWebView);
 		mPendingProgress = loadReaderProgress();
 
-		mWebView.setWebViewClient(mWebViewClient);
-		startCacheDetailLoad();
+		mWebView.setWebViewClient(createWebViewClient(assetLoader));
 		startDetailLoad();
 		
 		return rootView;
@@ -219,15 +208,9 @@ public class NewsDetailFragment extends BaseFragment implements
 	@Override
 	protected void doRefresh() {
 		if (isAdded()) {
+			mRetryImages = mRenderedContent != null;
 			startDetailLoad();
 		}
-	}
-
-	private void startCacheDetailLoad() {
-		cancelViewTask(mCacheDetailTask);
-		mCacheDetailTask = trackViewTask(new LoadCacheDetailTask());
-		mCacheDetailTask.executeOnExecutor(
-				BackgroundTask.THREAD_POOL_EXECUTOR, String.valueOf(mNewsId));
 	}
 
 	private void startDetailLoad() {
@@ -235,290 +218,127 @@ public class NewsDetailFragment extends BaseFragment implements
 			mDetailTask.clearListener();
 			cancelViewTask(mDetailTask);
 		}
-		mDetailTask = trackViewTask(new GetNewsDetailTask(requireContext(), this));
-		mDetailTask.executeOnExecutor(
-				BackgroundTask.THREAD_POOL_EXECUTOR, String.valueOf(mNewsId));
+		if (mRenderedContent == null) {
+			setWebViewShown(false);
+		}
+		mDetailTask = trackViewTask(new GetNewsDetailTask(requireContext(), mRenderedContent, this));
+		mDetailTask.executeOnExecutor(BackgroundTask.THREAD_POOL_EXECUTOR, String.valueOf(mNewsId));
 	}
 
 	@Override
-	public void onPreExecute() {
-		if (isAdded() && !mHasContent && mProgressBar != null) {
-			mProgressBar.setVisibility(View.VISIBLE);
-			mWebView.setVisibility(View.GONE);
-			mErrorContainer.setVisibility(View.GONE);
-		}
-	}
-
-	@Override
-	public void onPostExecute(String content) {
-		if (isAdded()) {
-			
-			// Notify PullToRefreshLayout that the refresh has finished
-			finishRefresh();
-
-			if (!TextUtils.isEmpty(content)) {
-				setWebView(content, true);
-			}
-			if (!mHasContent) {
-				showDetailError();
-			}
-		}
-	}
-
-	@Override
-	public void onFail(final Exception e) {
-		if (!isAdded() || mWebView == null) {
+	public void onPageReady(ReaderPage page) {
+		if (mWebView == null || page.source.entity.id != mNewsId) {
 			return;
 		}
-		if (!mHasContent) {
-			showDetailError();
-		} else {
-			setWebViewShown(true);
+		if (mRenderedContent != null && mPendingProgress == 0) {
+			mPendingProgress = ReaderProgress.fromScrollPosition(mWebView.getScrollY(), getMaximumScrollY());
 		}
-
-		dealException(e);
-	}
-
-	/**
-	 * 设置WebView内容
-	 * 
-	 * @param content
-	 * @param isUpdateMode 是否为刷新操作
-	 */
-	private void setWebView(String content, boolean isUpdateMode) {
-
-		if (!isAdded()) {
-			return;
-		}
-		
-		if (isUpdateMode) {
-			if (TextUtils.isEmpty(content)) {
-				return;
-			}
-		}
-		
-		mNewsDetailEntity = (NewsDetailEntity) GsonUtils.getEntity(
-				content, NewsDetailEntity.class);
-		
-		if (mNewsDetailEntity == null || TextUtils.isEmpty(mNewsDetailEntity.body)) {
-			return;
-		}
-
-		mDetailImageList.clear();
-		
-		//tell the activity, mNewsDetailEntity is okey
-		mListener.onComplete(mNewsDetailEntity);
-		
-		ArticleHtmlRenderer.RenderedArticle renderedArticle =
-				ArticleHtmlRenderer.render(mNewsDetailEntity.body);
-		mSections = new ArrayList<ArticleHtmlRenderer.Section>(
-				renderedArticle.getSections());
-		mListener.onTableOfContentsChanged(mSections);
-
-		String html = AssetsUtils.loadText(getActivity(), Constants.TEMPLATE_DEF_URL);
-		html = html.replace("{content}", renderedArticle.getBodyHtml());
-		
-		//是否夜间模式
-		SharedPreferences mPerferences = PreferenceManager.getDefaultSharedPreferences(getActivity());
-		html = html.replace("{nightTheme}", mPerferences.getBoolean("dark_theme?", false) ? "true" : "false");
-		
-		String headerDef = APP_ASSET_BASE_URL + "news_detail_header_def_v3.jpg";
-		
-		if (NetWorkHelper.isMobile(getActivity()) && PreferenceManager.getDefaultSharedPreferences(
-				getActivity()).getBoolean("noimage_nowifi?", false) ) {
-			
-		} else if (NewsUrlUtils.isHttpUrl(mNewsDetailEntity.image)) {
-			headerDef = mNewsDetailEntity.image;
-		}
-		
-		StringBuilder sb = new StringBuilder();
-		sb.append("<div class=\"img-wrap\">")
-				.append("<h1 class=\"headline-title\">")
-				.append(htmlEncode(mNewsDetailEntity.title)).append("</h1>")
-				.append("<span class=\"img-source\">")
-				.append(htmlEncode(mNewsDetailEntity.image_source)).append("</span>")
-				.append("<img class=\"detail-hero\" src=\"").append(headerDef)
-				.append("\" alt=\"\">")
-				.append("<div class=\"img-mask\"></div>");
-		
-		html = html.replace("<div class=\"img-place-holder\">", sb.toString());
-		String resultHTML = replaceImgTagFromHTML(html);
-		
-		mWebView.loadDataWithBaseURL(APP_ASSET_BASE_URL, resultHTML,
-				"text/html", "UTF-8", null);
-		mHasContent = true;
+		removeProgressListener();
+		cancelImageDownload();
+		mRetryImages = false;
+		mListener.onComplete(page.source.entity, page.sections);
+		mDetailImageUrls = page.imageUrls;
+		mRenderedContent = page.source.rawJson;
+		// Relative assets still resolve in /assets/www/. The query distinguishes late callbacks
+		// from the previous document in the same WebView.
+		mDocumentUrl = ReaderPage.ASSET_BASE + "?page=" + (++mPageRevision);
+		mWebView.loadDataWithBaseURL(mDocumentUrl, page.html, "text/html", "UTF-8", mDocumentUrl);
 		setWebViewShown(true);
 	}
 
-	private String htmlEncode(String value) {
-		return TextUtils.htmlEncode(value == null ? "" : value);
-	}
-	
-	/**
-	 * 替换html中的<img标签的属性
-	 * 
-	 * @param html
-	 * @return
-	 */
-	private String replaceImgTagFromHTML(String html) {
-		
-		Document doc = Jsoup.parse(html);
-
-		Elements es = doc.getElementsByTag("img");
-
-		for (Element e : es) {
-			String imgUrl = e.attr("src");
-			mDetailImageList.add(imgUrl);
-
-			String fileName = ZhihuUtils.getCacheImgFileName(imgUrl);
-
-			e.attr("src_link", ZhihuUtils.getCacheImgAssetUrl(imgUrl));
-			e.attr("ori_link", imgUrl);
-			
-			boolean isHeroImage = e.hasClass("detail-hero");
-			if (!isHeroImage) {
-				e.attr("src", "");
-			}
-
-			if (!isHeroImage && !e.hasClass("avatar")) {
-				e.attr("onclick", "openImage('" + fileName + "'); return false;");
-			}
+	@Override
+	public void onLoadFinished() {
+		forgetViewTask(mDetailTask);
+		mDetailTask = null;
+		finishRefresh();
+		if (mWebView != null && mRenderedContent == null) {
+			showDetailError();
+		} else if (mRetryImages) {
+			mRetryImages = false;
+			startImageDownloads();
 		}
-
-		return doc.html();
 	}
-	
-	private class LoadCacheDetailTask extends BackgroundTask<String, Void, String> {
-		private long requestedId;
 
-		@Override
-		protected String doInBackground(java.util.List<String> params) {
-			if (params == null || params.isEmpty()) {
-				return null;
+	private WebViewClient createWebViewClient(WebViewAssetLoader assetLoader) {
+		return new WebViewClient() {
+
+			@Override
+			public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+				return assetLoader.shouldInterceptRequest(request.getUrl());
 			}
-			try {
-				requestedId = Long.parseLong(params.get(0));
-				if (requestedId <= 0L) {
-					return null;
+
+			@Override
+			@SuppressWarnings("deprecation") // Required fallback callback for API 21-23.
+			public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+				return assetLoader.shouldInterceptRequest(Uri.parse(url));
+			}
+
+			@Override
+			@SuppressWarnings("deprecation") // Required fallback callback for API 21-23.
+			public boolean shouldOverrideUrlLoading(WebView view, String url) {
+				Uri uri = Uri.parse(url);
+				if (APP_ASSET_HOST.equals(uri.getHost())) {
+					return false;
 				}
-				String result = ZhihuApplication.getDataSource()
-						.getContent("detail_" + requestedId);
-				return NewsApiClient.parseNewsDetail(result, requestedId).rawJson;
-			} catch (Exception invalidOrMissingCache) {
-				return null;
-			}
-		}
-
-		@Override
-		protected void onPostExecute(String result) {
-			forgetViewTask(this);
-			if (isAdded() && requestedId == mNewsId) {
-				if (!TextUtils.isEmpty(result)) {
-					setWebViewShown(true);
-					setWebView(result, false);
-				} else {
-					setWebViewShown(false);
+				if ("zhihupaper-image".equals(uri.getScheme()) && "open".equals(uri.getHost())) {
+					openCachedImage(uri.getQueryParameter("file"));
+					return true;
 				}
-			}
-		}
-	}
-
-	private WebViewClient mWebViewClient = new WebViewClient() {
-
-		@Override
-		public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-			return mAssetLoader.shouldInterceptRequest(request.getUrl());
-		}
-
-		@Override
-		@SuppressWarnings("deprecation") // Required fallback callback for API 21-23.
-		public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-			return mAssetLoader.shouldInterceptRequest(Uri.parse(url));
-		}
-
-		@Override
-		@SuppressWarnings("deprecation") // Required fallback callback for API 21-23.
-		public boolean shouldOverrideUrlLoading(WebView view, String url) {
-			Uri uri = Uri.parse(url);
-			if (APP_ASSET_HOST.equals(uri.getHost())) {
-				return false;
-			}
-			if ("zhihupaper-image".equals(uri.getScheme()) && "open".equals(uri.getHost())) {
-				openCachedImage(uri.getQueryParameter("file"));
+				if (NewsUrlUtils.isHttpUrl(url)) {
+					Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+					try {
+						startActivity(intent);
+					} catch (android.content.ActivityNotFoundException missingBrowser) {
+						android.widget.Toast.makeText(requireContext(), R.string.reader_no_browser,
+								android.widget.Toast.LENGTH_SHORT).show();
+					}
+				}
 				return true;
 			}
-			if (NewsUrlUtils.isHttpUrl(url)) {
-				Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-				if (intent.resolveActivity(getActivity().getPackageManager()) != null) {
-					startActivity(intent);
+
+			@Override
+			public void onPageFinished(WebView view, String url) {
+				if (view != mWebView || !TextUtils.equals(url, mDocumentUrl)) {
+					return;
 				}
-			}
-			return true;
-		}
-		
-		@Override
-		public void onPageFinished(WebView view, String url) {
-
-			super.onPageFinished(view, url);
-
-			if (com.cundong.izhihu.BuildConfig.DEBUG) {
-				mLogger.i("Article page finished");
-			}
-			restoreReaderProgressWhenReady();
-			
-			String urlStrArray[] = new String[mDetailImageList.size()];
-			mDetailImageList.toArray(urlStrArray);
-			
-			if( !isAdded() ) {
-				return;
-			}
-			
-			if (NetWorkHelper.isMobile(getActivity()) && PreferenceManager.getDefaultSharedPreferences(
-					getActivity()).getBoolean("noimage_nowifi?", false) ) {
-				// 无图模式
-				
-			} else {
-				if (mImageDownloadTask != null) {
-					mImageDownloadTask.clearListener();
-					mImageDownloadTask.cancel(true);
+				if (com.cundong.izhihu.BuildConfig.DEBUG) {
+					mLogger.i("Article page finished");
 				}
-				mImageDownloadListener = new ResponseListener() {
-
-							@Override
-							public void onPreExecute() {
-								
-							}
-
-							@Override
-							public void onPostExecute(String content) {
-								// Each successfully cached image is revealed from
-								// onProgressUpdate. Do not point failed or built-in images
-								// at cache files that were never published.
-							}
-
-							@Override
-							public void onProgressUpdate(String value) {
-								
-								if (!isAdded()) {
-									return;
-								}
-								
-								runJavascript("img_replace_by_url(" + JSONObject.quote(value) + ");");
-							}
-
-							@Override
-							public void onFail(Exception e) {
-								e.printStackTrace();
-							}
-						};
-				mImageDownloadTask = new DetailImageDownloadTask(
-						getActivity(), mImageDownloadListener);
-				mImageDownloadTask.executeOnExecutor(
-						BackgroundTask.DOWNLOAD_THREAD_POOL_EXECUTOR, urlStrArray);
+				restoreReaderProgressWhenReady();
+				startImageDownloads();
 			}
+		};
+	}
+
+	private void cancelImageDownload() {
+		if (mImageDownloadTask != null) {
+			mImageDownloadTask.clearListener();
+			mImageDownloadTask.cancel(true);
+			mImageDownloadTask = null;
 		}
-	};
-	
+		mImageDownloadListener = null;
+	}
+
+	private void startImageDownloads() {
+		if (!isAdded() || mWebView == null || mDetailImageUrls == null || mDetailImageUrls.length == 0
+				|| !NetWorkHelper.canFetchImages(requireContext())) {
+			return;
+		}
+		cancelImageDownload();
+		mImageDownloadListener = new ResponseListener() {
+			@Override public void onPreExecute() { }
+			@Override public void onPostExecute(String content) { }
+			@Override public void onProgressUpdate(String imageUrl) {
+				runJavascript("img_replace_by_url(" + JSONObject.quote(imageUrl) + ");");
+			}
+			@Override public void onFail(Exception error) {
+				mLogger.error(error);
+			}
+		};
+		mImageDownloadTask = new DetailImageDownloadTask(requireContext(), mImageDownloadListener);
+		mImageDownloadTask.executeOnExecutor(BackgroundTask.DOWNLOAD_THREAD_POOL_EXECUTOR, mDetailImageUrls);
+	}
+
 	private void runJavascript(String javascript) {
 		if (!isAdded() || mWebView == null) {
 			return;
@@ -530,31 +350,6 @@ public class NewsDetailFragment extends BaseFragment implements
 		if (!TextUtils.isEmpty(sectionId)) {
 			runJavascript("scrollToReaderSection(" + JSONObject.quote(sectionId) + ");");
 		}
-	}
-
-	public interface SelectedTextCallback {
-		void onSelectedText(String selectedText);
-	}
-
-	/** Returns the current WebView selection without exposing a JavaScript bridge. */
-	public void requestSelectedText(final SelectedTextCallback callback) {
-		if (!isAdded() || mWebView == null || callback == null) {
-			if (callback != null) {
-				callback.onSelectedText("");
-			}
-			return;
-		}
-		mWebView.evaluateJavascript(
-				"(window.getSelection ? window.getSelection().toString() : '')",
-				value -> {
-					String selection = "";
-					try {
-						selection = new JSONArray("[" + value + "]").getString(0);
-					} catch (JSONException ignored) {
-						mLogger.w("Unable to decode article selection");
-					}
-					callback.onSelectedText(selection);
-				});
 	}
 
 	private boolean shouldRestoreReaderProgress() {
@@ -571,38 +366,39 @@ public class NewsDetailFragment extends BaseFragment implements
 	}
 
 	private void restoreReaderProgressWhenReady() {
-		if (mProgressRestored || mPendingProgress <= 0 || mWebView == null) {
+		if (mPendingProgress <= 0 || mWebView == null || mRestoreLayoutListener != null) {
 			return;
 		}
-		mProgressRestored = true;
-		mWebView.getViewTreeObserver().addOnGlobalLayoutListener(
-				new ViewTreeObserver.OnGlobalLayoutListener() {
-					@Override
-					public void onGlobalLayout() {
-						if (mWebView == null) {
-							return;
-						}
-						int maxScroll = getMaximumScrollY();
-						if (maxScroll <= 0) {
-							return;
-						}
-						mWebView.scrollTo(0, Math.round(maxScroll
-								* (mPendingProgress / (float) ReaderProgress.MAX_PROGRESS)));
-						if (mWebView.getViewTreeObserver().isAlive()) {
-							mWebView.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-						}
-					}
-				});
+		mRestoreLayoutListener = () -> {
+			int maxScroll = getMaximumScrollY();
+			if (maxScroll > 0) {
+				mWebView.scrollTo(0, Math.round(maxScroll * (mPendingProgress / (float) ReaderProgress.MAX_PROGRESS)));
+				mPendingProgress = 0;
+				removeProgressListener();
+			}
+		};
+		mWebView.getViewTreeObserver().addOnGlobalLayoutListener(mRestoreLayoutListener);
+		mRestoreLayoutListener.onGlobalLayout();
+	}
+
+	private void removeProgressListener() {
+		if (mRestoreLayoutListener != null && mWebView.getViewTreeObserver().isAlive()) {
+			mWebView.getViewTreeObserver().removeOnGlobalLayoutListener(mRestoreLayoutListener);
+		}
+		mRestoreLayoutListener = null;
 	}
 
 	private void saveReaderProgress() {
-		if (!isAdded() || mWebView == null || !mHasContent || !shouldRestoreReaderProgress()) {
+		if (!isAdded() || mWebView == null || mRenderedContent == null || mPendingProgress > 0
+				|| !shouldRestoreReaderProgress()) {
 			return;
 		}
 		int maxScroll = getMaximumScrollY();
-		int progress = ReaderProgress.fromScrollPosition(mWebView.getScrollY(), maxScroll);
-		PreferenceManager.getDefaultSharedPreferences(getActivity()).edit()
-				.putInt(ReaderProgress.preferenceKey(mNewsId), progress).apply();
+		if (maxScroll > 0) {
+			int progress = ReaderProgress.fromScrollPosition(mWebView.getScrollY(), maxScroll);
+			PreferenceManager.getDefaultSharedPreferences(getActivity()).edit()
+					.putInt(ReaderProgress.preferenceKey(mNewsId), progress).apply();
+		}
 	}
 
 	private int getMaximumScrollY() {
@@ -627,13 +423,12 @@ public class NewsDetailFragment extends BaseFragment implements
 		if (mDetailTask != null) {
 			mDetailTask.clearListener();
 		}
-		if (mImageDownloadTask != null) {
-			mImageDownloadTask.clearListener();
-			mImageDownloadTask.cancel(true);
-			mImageDownloadTask = null;
-		}
-		mImageDownloadListener = null;
-		mCacheDetailTask = null;
+		removeProgressListener();
+		cancelImageDownload();
+		mRenderedContent = null;
+		mDocumentUrl = null;
+		mRetryImages = false;
+		mDetailImageUrls = null;
 		mDetailTask = null;
 		if (mWebView != null) {
 			mWebView.stopLoading();
@@ -644,7 +439,6 @@ public class NewsDetailFragment extends BaseFragment implements
 		}
 		mProgressBar = null;
 		mErrorContainer = null;
-		mAssetLoader = null;
 		mPullToRefreshLayout = null;
 		super.onDestroyView();
 	}
@@ -669,13 +463,8 @@ public class NewsDetailFragment extends BaseFragment implements
 	 * 
 	 */
 	public interface OnContentLoadListener {
-		public void onComplete(NewsDetailEntity newsDetailEntity);
-		public void onTableOfContentsChanged(List<ArticleHtmlRenderer.Section> sections);
-	}
-
-	@Override
-	public void onProgressUpdate(String value) {
-		
+		void onComplete(NewsDetailEntity newsDetailEntity, List<ArticleHtmlRenderer.Section> sections);
+		void onArticleScrolled(long id, float pastCover);
 	}
 
 	@Override

@@ -1,6 +1,8 @@
 package com.cundong.izhihu.activity;
 
 import android.content.SharedPreferences;
+import android.content.res.Resources;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
@@ -34,6 +36,7 @@ import java.util.List;
 public abstract class BaseActivity extends AppCompatActivity {
 
 	protected static final String PREF_DARK_THEME = "dark_theme?";
+	private static Boolean appliedDarkSplashTheme;
 
 	protected AppCompatActivity mInstance = null;
 
@@ -50,7 +53,7 @@ public abstract class BaseActivity extends AppCompatActivity {
 		SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(this);
 		isDarkTheme = preferences.getBoolean(PREF_DARK_THEME, false);
 
-			setTheme(resolveThemeResId(isDarkTheme));
+		setTheme(resolveThemeResId(isDarkTheme));
 
 		super.onCreate(savedInstanceState);
 		WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -59,8 +62,26 @@ public abstract class BaseActivity extends AppCompatActivity {
 		insetsController.setAppearanceLightStatusBars(!isDarkTheme);
 		insetsController.setAppearanceLightNavigationBars(!isDarkTheme);
 
-			mInstance = this;
+		mInstance = this;
+	}
+
+	@Override
+	protected void onPostCreate(@Nullable Bundle savedInstanceState) {
+		super.onPostCreate(savedInstanceState);
+		// Android 12 needs the Activity token registered before persisting a starting theme.
+		syncSplashScreenTheme(isDarkTheme);
+	}
+
+	protected final void syncSplashScreenTheme(boolean darkTheme) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+				|| (appliedDarkSplashTheme != null && appliedDarkSplashTheme == darkTheme)) {
+			return;
 		}
+		// Clearing the override restores the manifest's default light theme.
+		getSplashScreen().setSplashScreenTheme(darkTheme ? R.style.Theme_Daily_AppTheme_Dark
+				: Resources.ID_NULL);
+		appliedDarkSplashTheme = darkTheme;
+	}
 
 	/** Lets screens with a genuinely different window surface avoid repainting it in their root view. */
 	protected int resolveThemeResId(boolean darkTheme) {
@@ -72,8 +93,7 @@ public abstract class BaseActivity extends AppCompatActivity {
 	 * support action bar and optionally shows the Up affordance.
 	 */
 	protected Toolbar setupToolbar(@LayoutRes int layoutRes, boolean showHomeAsUp) {
-		setContentView(layoutRes);
-		applySystemBarInsets(findViewById(android.R.id.content));
+		setContentViewWithInsets(layoutRes);
 
 		Toolbar toolbar = findViewById(R.id.toolbar);
 		setSupportActionBar(toolbar);
@@ -83,6 +103,11 @@ public abstract class BaseActivity extends AppCompatActivity {
 		}
 
 		return toolbar;
+	}
+
+	protected final void setContentViewWithInsets(@LayoutRes int layoutRes) {
+		setContentView(layoutRes);
+		applySystemBarInsets(findViewById(android.R.id.content));
 	}
 
 	private void applySystemBarInsets(View root) {

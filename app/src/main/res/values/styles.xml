@@ -33,6 +33,7 @@
         <item name="colorOnError">@color/md_on_error_light</item>
 
         <item name="android:windowBackground">@color/list_view_bg_light</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/list_view_bg_light</item>
         <item name="android:statusBarColor">@color/status_bar_light</item>
         <item name="android:navigationBarColor">@color/md_surface_light</item>
 
@@ -47,6 +48,9 @@
         <item name="listItemDateTextColor">@color/list_item_date_light</item>
         <item name="listViewBackground">@color/list_view_bg_light</item>
         <item name="webViewBackground">@color/webview_light</item>
+        <item name="readingSwitchOffColor">#ECECEC</item>
+        <item name="feedProfileDisc">#E8E8E8</item>
+        <item name="feedProfileInk">#686868</item>
     </style>
 
     <!-- ==================== Dark ==================== -->
@@ -72,6 +76,7 @@
         <item name="colorOnError">@color/md_on_error_dark</item>
 
         <item name="android:windowBackground">@color/list_view_bg_dark</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/list_view_bg_dark</item>
         <item name="android:statusBarColor">@color/status_bar_dark</item>
         <item name="android:navigationBarColor">@color/status_bar_dark</item>
 
@@ -85,6 +90,9 @@
         <item name="listItemDateTextColor">@color/list_item_date_dark</item>
         <item name="listViewBackground">@color/list_view_bg_dark</item>
         <item name="webViewBackground">@color/webview_dark</item>
+        <item name="readingSwitchOffColor">#444444</item>
+        <item name="feedProfileDisc">#383838</item>
+        <item name="feedProfileInk">#C8C8C8</item>
     </style>
 
     <!-- Image preview owns an opaque black window surface. Its layouts stay

@@ -9,9 +9,10 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.cundong.izhihu.Constants;
-import com.cundong.izhihu.db.BaseDataSource;
+import com.cundong.izhihu.util.ReaderPage;
 import com.cundong.izhihu.db.DatabaseHelper;
 import com.cundong.izhihu.db.NewsDataSource;
 import com.cundong.izhihu.db.NewsFavoriteDataSource;
@@ -24,9 +25,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class GetNewsDetailTaskTest {
@@ -66,7 +71,6 @@ public class GetNewsDetailTaskTest {
 		FailingNetworkTask task = new FailingNetworkTask(context, detailCache, library);
 		String result = task.run("42");
 
-		assertTrue(task.wasSuccessful());
 		NewsApiClient.Payload<NewsDetailEntity> payload =
 				NewsApiClient.parseNewsDetail(result, 42L);
 		assertEquals(42L, payload.entity.id);
@@ -84,7 +88,74 @@ public class GetNewsDetailTaskTest {
 		FailingNetworkTask task = new FailingNetworkTask(context, detailCache, library);
 
 		assertNull(task.run("42"));
-		assertFalse(task.wasSuccessful());
+	}
+
+	@Test
+	public void cachedArticleIsPreparedOnceWhenTheResponseIsIdentical() throws Exception {
+		String cached = story("Cached");
+		List<ReaderPage> pages = openCachedStory(cached, cached);
+		assertEquals(1, pages.size());
+		ReaderPage page = pages.get(0);
+		assertEquals("Cached", page.source.entity.title);
+		assertEquals("Chapter", page.sections.get(0).getTitle());
+		assertEquals(2, page.imageUrls.length);
+		assertEquals("//example.org/legacy.jpg", page.imageUrls[1]);
+		assertTrue(page.html.contains("reader-section-1"));
+		assertTrue(page.html.contains("https://appassets.androidplatform.net/cache/"));
+		assertFalse(page.html.contains("untrusted()"));
+	}
+
+	@Test
+	public void cachedArticleIsDeliveredBeforeChangedNetworkArticle() throws Exception {
+		List<ReaderPage> pages = openCachedStory(story("Cached"), story("Updated"));
+		assertEquals(2, pages.size());
+		assertEquals("Cached", pages.get(0).source.entity.title);
+		assertEquals("Updated", pages.get(1).source.entity.title);
+		for (ReaderPage page : pages) {
+			assertFalse(page.html.contains("查看知乎"));
+			assertFalse(page.html.contains("originUrl"));
+			assertFalse(page.html.contains("view-more"));
+			assertTrue(page.html.contains("正文引用"));
+		}
+	}
+
+	private String story(String title) {
+		com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+		json.addProperty("id", 42);
+		json.addProperty("title", title);
+		json.addProperty("image", "https://example.org/article.jpg");
+		json.addProperty("body", "<h2>Chapter</h2><script>untrusted()</script>"
+				+ "<div class='meta'><a class='originUrl' href='https://www.zhihu.com/answer/1' hidden>查看知乎原文</a></div>"
+				+ "<div class='content'><a href='https://www.zhihu.com/answer/1'>正文引用</a></div>"
+				+ "<div class='view-more'><a href='https://www.zhihu.com/question/1'>查看知乎讨论</a></div>"
+				+ "<img src='https://example.org/article.jpg' onerror='untrusted()'>"
+				+ "<img src='//example.org/legacy.jpg'>");
+		return json.toString();
+	}
+
+	private List<ReaderPage> openCachedStory(String cached, String network) throws Exception {
+		detailCache.insertOrUpdateNewsList(Constants.NEWS_DETAIL, "detail_42", cached);
+		List<ReaderPage> pages = new ArrayList<>();
+		CountDownLatch finished = new CountDownLatch(1);
+		GetNewsDetailTask.Listener listener = new GetNewsDetailTask.Listener() {
+			@Override public void onPageReady(ReaderPage page) {
+				pages.add(page);
+			}
+			@Override public void onLoadFinished() {
+				finished.countDown();
+			}
+		};
+		GetNewsDetailTask task = new GetNewsDetailTask(context, null, listener) {
+			@Override protected String getUrl(String url) {
+				return network;
+			}
+			@Override protected NewsDataSource getDataSource() {
+				return detailCache;
+			}
+		};
+		InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> task.execute("42"));
+		assertTrue("Reader did not finish", finished.await(10, TimeUnit.SECONDS));
+		return pages;
 	}
 
 	private static final class FailingNetworkTask extends GetNewsDetailTask {
@@ -93,17 +164,14 @@ public class GetNewsDetailTaskTest {
 
 		FailingNetworkTask(Context context, NewsDataSource detailCache,
 				NewsFavoriteDataSource library) {
-			super(context, null);
+			super(context, null, null);
 			this.detailCache = detailCache;
 			this.library = library;
 		}
 
 		String run(String newsId) {
-			return doInBackground(Collections.singletonList(newsId));
-		}
-
-		boolean wasSuccessful() {
-			return isRefreshSuccess;
+			ReaderPage page = doInBackground(Collections.singletonList(newsId));
+			return page == null ? null : page.source.rawJson;
 		}
 
 		@Override
@@ -112,7 +180,7 @@ public class GetNewsDetailTaskTest {
 		}
 
 		@Override
-		protected BaseDataSource getDataSource() {
+		protected NewsDataSource getDataSource() {
 			return detailCache;
 		}
 

@@ -1,12 +1,48 @@
 package com.cundong.izhihu.util;
 
 import org.junit.Test;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+
+import java.util.Arrays;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class ArticleHtmlRendererTest {
+
+    @Test public void removesOriginalAndDiscussionPromptsForEveryAnswer() {
+        String firstAnswer = "<div class='answer'><div class='meta'><span class='author'>甲</span>"
+                + "<a class='originUrl' href='https://www.zhihu.com/answer/1' hidden>查看知乎原文</a></div>"
+                + "<div class='content'>第一段<a href='https://www.zhihu.com/answer/1'>研究资料</a>"
+                + "<div class='view-more'><a href='https://example.org/appendix'>附录</a></div></div></div>";
+        String nextAnswer = "<div class='answer'><div class='meta'><span class='author'>乙</span>"
+                + "<a class='originUrl' href='//www.zhihu.com/answer/2'>原文</a></div>"
+                + "<div class='content'>第二段</div></div>";
+        String discussion = "<div class='view-more'><a href='https://www.zhihu.com/question/1'>"
+                + "查看知乎讨论<span class='js-question-holder'></span></a></div>";
+        Document doc = Jsoup.parseBodyFragment(ArticleHtmlRenderer.render(
+                "<div class='question'>" + firstAnswer + nextAnswer + discussion + "</div>"
+                + "<div class='question'>" + nextAnswer + discussion + "</div>").getBodyHtml());
+
+        assertTrue(doc.select(".meta .originUrl, .question > .view-more").isEmpty());
+        assertEquals(Arrays.asList("甲", "乙", "乙"), doc.select(".author").eachText());
+        assertEquals(Arrays.asList("研究资料", "附录"), doc.select("a").eachText());
+        assertEquals(3, doc.select(".content").size());
+    }
+
+    @Test public void recognizesUnmarkedZhihuPromptsAndPreservesInlineCitations() {
+        Document doc = Jsoup.parseBodyFragment(ArticleHtmlRenderer.render(
+                "<p><a href='https://www.zhihu.com/question/9'>进入「知乎」查看相关讨论</a></p>"
+                + "<p><a href='zhihu://answers/8'>查看知乎原文</a></p>"
+                + "<p>普通引用：<a href='https://www.zhihu.com/question/9'>知乎上的相关讨论</a></p>"
+                + "<p><a href='https://example.org/annotation'>查看知乎原文</a></p>"
+                + "<p>作者说：进入「知乎」查看原文。</p>").getBodyHtml());
+
+        assertEquals(Arrays.asList("知乎上的相关讨论", "查看知乎原文"), doc.select("a").eachText());
+        assertTrue(doc.text().contains("作者说：进入「知乎」查看原文。"));
+    }
 
     @Test public void sanitizesExecutableArticleMarkup() {
         ArticleHtmlRenderer.RenderedArticle result = ArticleHtmlRenderer.render(
