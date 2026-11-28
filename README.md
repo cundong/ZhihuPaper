@@ -44,9 +44,9 @@
 
 ### 截图
 
-| 首页 | 文章详情 | 阅读库 | 偏好设置 |
+| 首页 | 文章详情 | 我的收藏 | 设置 |
 | --- | --- | --- | --- |
-| <img src="screenshot/one.png" width="200" alt="首页"> | <img src="screenshot/two.png" width="200" alt="文章详情"> | <img src="screenshot/three.png" width="200" alt="阅读库"> | <img src="screenshot/four.png" width="200" alt="偏好设置"> |
+| <img src="screenshot/home.webp" width="200" alt="首页的头图与新闻列表"> | <img src="screenshot/article.webp" width="200" alt="文章标题、正文和底部阅读工具栏"> | <img src="screenshot/favorites.webp" width="200" alt="我的收藏中的文章列表"> | <img src="screenshot/settings.webp" width="200" alt="大字号、夜间模式与图片加载设置"> |
 
 ### 技术栈与工程设计
 
@@ -221,9 +221,9 @@ The app handles regular `daily.zhihu.com` deep links. It cannot publish `assetli
 
 ### Screenshots
 
-| Home | Article | Library | Preferences |
+| Home | Article | My Favorites | Settings |
 | --- | --- | --- | --- |
-| <img src="screenshot/one.png" width="200" alt="Home"> | <img src="screenshot/two.png" width="200" alt="Article detail"> | <img src="screenshot/three.png" width="200" alt="Reading library"> | <img src="screenshot/four.png" width="200" alt="Preferences"> |
+| <img src="screenshot/home.webp" width="200" alt="Featured story and news feed"> | <img src="screenshot/article.webp" width="200" alt="Article title, text, and reading toolbar"> | <img src="screenshot/favorites.webp" width="200" alt="List of saved articles in My Favorites"> | <img src="screenshot/settings.webp" width="200" alt="Large text, night mode, and image loading settings"> |
 
 ### Technology and architecture
 
