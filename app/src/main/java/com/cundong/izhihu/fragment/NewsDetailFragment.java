@@ -112,7 +112,10 @@ public class NewsDetailFragment extends BaseFragment implements
 		
 		mProgressBar = (ProgressBar) rootView.findViewById(R.id.progress);
 		mPullToRefreshLayout = (SwipeRefreshLayout) rootView.findViewById(R.id.ptr_layout);
-		mWebView = (WebView) rootView.findViewById(R.id.webview);
+		WebView webView = rootView.findViewById(R.id.webview);
+		mWebView = webView;
+		// The direct child is the container shared with the progress and error views.
+		mPullToRefreshLayout.setOnChildScrollUpCallback((layout, child) -> webView.canScrollVertically(-1));
 		mErrorContainer = rootView.findViewById(R.id.detail_error_container);
 		rootView.findViewById(R.id.detail_retry).setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -198,8 +201,6 @@ public class NewsDetailFragment extends BaseFragment implements
 		mWebView.setBackgroundColor(ContextCompat.getColor(requireContext(),
 				typedArray.getResourceId(0, 0)));
 		typedArray.recycle();
-		
-		mWebView.setLayerType(WebView.LAYER_TYPE_SOFTWARE, null);
 	}
 	
 	private void setWebViewShown(boolean shown) {
