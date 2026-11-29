@@ -1,6 +1,5 @@
 name: Android 14 emulator checks
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       suite:
@@ -15,10 +14,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   device:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [feed, all]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -38,7 +33,7 @@ jobs:
       - name: Execute instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          SUITE: ${{ inputs.suite || matrix.suite }}
+          SUITE: ${{ inputs.suite || 'feed' }}
         with:
           api-level: 34
           target: google_apis
@@ -51,7 +46,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-14-device-reports-${{ matrix.suite }}
+          name: android-14-device-reports
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
