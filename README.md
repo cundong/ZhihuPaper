@@ -25,20 +25,20 @@
 
 ### 项目简介
 
-新奇日报已完成 AndroidX、Material 3、现代网络与后台任务体系的迁移。在保持安装包轻量的同时，它不仅可以浏览最新和历史日报，也提供本地阅读库、离线缓存、阅读进度和连续阅读等能力。
+新奇日报已完成 AndroidX、Material 3、现代网络与后台任务体系的迁移。在保持安装包轻量的同时，它可以浏览最新和历史日报，并提供本地收藏、离线缓存、阅读进度和连续阅读。
 
-应用不要求登录，不集成广告、统计或推送 SDK。收藏、稍后读、标签、短评、摘录和阅读状态均保存在设备本地，Android 自动备份已关闭。
+应用不要求登录，不集成广告、统计或推送 SDK。收藏和阅读状态保存在设备本地，Android 自动备份已关闭。
 
 ### 核心能力
 
 - **日报浏览**：查看最新日报和按日期加载历史内容。
 - **安全阅读**：使用受约束的 WebView、本地 HTML 模板和 HTTPS 资源加载正文；禁止明文网络流量。
-- **阅读库**：统一管理收藏、稍后读、标签、短评和正文摘录，并支持本地搜索和筛选。
+- **我的收藏**：在文章页点星标添加或取消收藏。「我的收藏」支持本地搜索，并可切换「收藏」「稍后读」「全部」查看已有记录。当前界面没有新增稍后读或编辑标签、短评、摘录的入口；旧记录仍由本地阅读库保存。
 - **阅读体验**：保存阅读位置，提供文章目录以及上一篇/下一篇连续阅读。
 - **离线能力**：使用 WorkManager 调度离线同步；网络失败时回退到已有缓存，并限制正文图片缓存容量。
 - **图片体验**：支持图片预览、缩放和保存到系统相册；图片下载会校验响应类型与实际内容。
-- **个性化**：支持深色主题和移动网络无图模式。
-- **分享与链接**：支持系统分享、存入印象笔记，以及 `http(s)://daily.zhihu.com/story/...` 和 `zhihudaily://story/...` 深链。
+- **个性化**：支持正文大字号、夜间模式和仅 Wi-Fi 加载图片。
+- **分享与链接**：可以通过系统分享文章标题和链接，也可发送到已安装的印象笔记。支持 `http(s)://daily.zhihu.com/story/...` 和 `zhihudaily://story/...` 深链。
 
 > `daily.zhihu.com` 由上游服务控制，本项目无法在该域名部署 `assetlinks.json`，因此这里只提供普通深链，不宣称 Android Verified App Links。
 
@@ -108,13 +108,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### 配置 Release 签名
 
-复制模板并填写本机密钥信息：
-
-```bash
-cp keystore.properties.example keystore.properties
-```
-
-也可以通过环境变量 `ZHIHUPAPER_KEYSTORE_PROPERTIES` 指向仓库外的配置文件。配置中的相对 `storeFile` 路径以该配置文件所在目录为基准。真实密钥、口令、`keystore.properties`、APK 和 AAB 均已被忽略，禁止提交。
+在仓库外创建 Java 属性文件，填写 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`，并设置环境变量 `ZHIHUPAPER_KEYSTORE_PROPERTIES` 指向该文件。不设置环境变量时，构建先找仓库根目录下被 Git 忽略的 `keystore.properties`，再找用户目录下的 `.config/zhihupaper/signing/keystore.properties`。相对 `storeFile` 路径以属性文件所在目录为基准。不要提交密钥、口令或签名配置。
 
 构建 Release：
 
@@ -190,7 +184,7 @@ ZhihuPaper/
 ### 已知边界
 
 - 产品界面和应用资源目前仅提供中文。
-- 无账号和云同步能力；卸载应用会删除本地阅读数据。
+- 无账号、云同步或阅读记录导入导出；卸载应用会删除本地阅读数据。
 - 上游日报 API 并非本项目维护，可能在没有通知的情况下变更或停止服务。
 - `daily.zhihu.com` 链接可被应用处理，但不是 Verified App Links。
 - 自动离线任务受 Android 后台调度、网络约束和省电策略影响，不保证精确执行时间。
@@ -204,18 +198,18 @@ ZhihuPaper/
 
 ZhihuPaper, branded in-app as **新奇日报**, is a lightweight Android daily-news reader. The current codebase has been migrated to AndroidX, Material Components, a modern networking stack, and lifecycle-aware background work while retaining its account-free and local-first design.
 
-It does not include ads, analytics, or push SDKs. Favorites, read-later items, tags, notes, highlights, reading positions, and read state remain on the device. Android system backup is disabled.
+It does not include ads, analytics, or push SDKs. Favorites and reading state are stored on the device. Android system backup is disabled.
 
 ### Features
 
 - Browse the latest edition and load previous editions by date.
 - Read sanitized article content in a constrained WebView backed by local templates and HTTPS resources.
-- Organize favorites, read-later items, tags, notes, and text highlights in a searchable local library.
+- Use the article star to add or remove a favorite. My Favorites supports local search and has Favorites, Read Later, and All tabs for existing records. The current UI has no action to add a Read Later item or edit tags, notes, or highlights. Existing records remain in local storage.
 - Restore reading position, navigate a table of contents, and move continuously between adjacent stories.
 - Schedule offline synchronization with WorkManager and fall back to available cached content when the network fails.
 - Preview, zoom, and save images, with response-type and content validation before persistence.
-- Switch between light and dark themes and reduce mobile-data usage with text-first mode.
-- Share stories through Android, send them to Evernote, and handle supported story deep links.
+- Enlarge article text, enable night mode, or load images only on Wi-Fi.
+- Share story titles and links through Android, send them to Evernote when installed, and open supported story deep links.
 
 The app handles regular `daily.zhihu.com` deep links. It cannot publish `assetlinks.json` on that upstream domain, so these links are **not** advertised as Android Verified App Links.
 
@@ -250,7 +244,7 @@ Install JDK 21, Android SDK Platform 36, and Android Build-Tools, then use the c
 
 The Debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-For a signed Release, copy `keystore.properties.example` to the ignored `keystore.properties` file and provide local signing values, or set `ZHIHUPAPER_KEYSTORE_PROPERTIES` to a configuration file outside the repository. Never commit credentials or key material.
+For a signed Release, create a Java properties file outside the repository with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`, and point `ZHIHUPAPER_KEYSTORE_PROPERTIES` to it. If the variable is unset, the build checks the ignored root `keystore.properties`, then `.config/zhihupaper/signing/keystore.properties` under the user home directory. A relative `storeFile` is resolved next to the properties file. Never commit signing configuration, credentials, or key material.
 
 ```bash
 ./gradlew --no-daemon clean :app:assembleRelease
@@ -288,7 +282,7 @@ The app requests data from `https://news-at.zhihu.com` and loads article-provide
 
 The app declares Internet and network-state permissions, plus storage-write permission limited to Android 9 and below for saving images (requested on demand on Android 6–9). It has no account system, cloud sync, ads, push notifications, location, contacts, camera, microphone, or analytics SDK. See [PRIVACY.md](PRIVACY.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 
-The UI and app-owned resources are currently Chinese-only. Uninstalling the app removes local reading data. Background sync timing depends on Android scheduling, network constraints, and battery policy.
+The UI and app-owned resources are currently Chinese-only. The app has no account system, cloud sync, or reading-record import/export; uninstalling it removes local reading data. Background sync timing depends on Android scheduling, network constraints, and battery policy.
 
 ## License
 
