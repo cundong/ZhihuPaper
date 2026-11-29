@@ -1,0 +1,54 @@
+name: Android 14 emulator checks
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Device test suite'
+        type: choice
+        options: [feed, all]
+        default: feed
+permissions:
+  contents: read
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+      - name: Enable KVM
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Execute instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SUITE: ${{ inputs.suite || 'feed' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          script: bash scripts/verify-emulator.sh "$SUITE"
+      - name: Upload device test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-14-device-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 7

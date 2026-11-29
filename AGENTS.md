@@ -19,6 +19,6 @@
 - Point ignored `local.properties` at the local SDK or use ANDROID_HOME. Do not commit machine-specific JAVA_HOME.
 - Run `./scripts/verify-ci.sh` for code/build changes. It builds Debug and instrumentation APKs, runs JVM tests and both App Lint variants without release signing keys.
 - Run `./scripts/verify-release.sh` for release validation when real signing configuration is available. Do not generate substitute release keys or claim a signed gate passed from an unsigned build.
-- Instrumentation compilation is not execution. For device-sensitive changes, run `ANDROID_SERIAL=<serial> ./gradlew --no-daemon :app:connectedDebugAndroidTest` when a test device is available; report missing runtime coverage.
+- Instrumentation compilation is not execution. For device-sensitive changes, run `ANDROID_SERIAL=<serial> bash scripts/verify-emulator.sh feed` for homepage behavior or use `all` for the full device suite. Use a disposable emulator and fixed test data. GitHub Actions also has a manual Android 14 workflow. See [CONTRIBUTING.md](CONTRIBUTING.md) for the check matrix and report missing runtime coverage.
 - Image saving regression: API 21–22 install permission; API 23–28 grant/deny/retry/permanent denial; API 29+ no storage prompt. Check permission-result delivery after activity recreation and verify saved media.
 - Report commands/results and limitations. Never describe skipped/cached checks as newly executed device tests.
