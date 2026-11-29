@@ -1,93 +1,93 @@
-<a id="中文"></a>
+<a id="english"></a>
 <h1 align="center">
-  <img src="ic_launcher-web.png" width="88" height="88" alt="新奇日报的红山玉龙图标"><br>
-  新奇日报
+  <img src="ic_launcher-web.png" width="88" height="88" alt="ZhihuPaper icon featuring a Hongshan jade dragon"><br>
+  ZhihuPaper
 </h1>
 
-<p align="center"><strong>轻量、无账号、无广告的知乎日报 Android 阅读器</strong></p>
+<p align="center"><strong>A lightweight Android reader for Zhihu Daily, with no account or ads</strong></p>
 
 <p align="center">
-  <strong>中文版</strong> · <a href="README.en.md">英文版</a>
+  <a href="README.zh-CN.md">Chinese</a> · <strong>English</strong>
 </p>
 
 <p align="center">
-  <a href="#界面预览">界面预览</a> · <a href="#快速开始">快速开始</a> · <a href="#测试与贡献">测试与贡献</a> · <a href="PRIVACY.md">隐私说明</a>
+  <a href="#screenshots">Screenshots</a> · <a href="#quick-start">Quick start</a> · <a href="#testing-and-contributing">Testing and contributing</a> · <a href="PRIVACY.md">Privacy</a>
 </p>
 
-## 界面预览
+## Screenshots
 
-| 首页 | 文章详情 |
+| Home | Article |
 | :---: | :---: |
-| <img src="screenshot/home.webp" width="220" alt="首页头图与日报列表"> | <img src="screenshot/article.webp" width="220" alt="文章正文与底部阅读工具栏"> |
-| **我的收藏** | **设置** |
-| <img src="screenshot/favorites.webp" width="220" alt="我的收藏列表及筛选标签"> | <img src="screenshot/settings.webp" width="220" alt="大字号、夜间模式和图片加载选项"> |
+| <img src="screenshot/home.webp" width="220" alt="Featured story and the daily news feed"> | <img src="screenshot/article.webp" width="220" alt="Article text and the reading toolbar"> |
+| **My Favorites** | **Settings** |
+| <img src="screenshot/favorites.webp" width="220" alt="Saved articles and filter tabs in My Favorites"> | <img src="screenshot/settings.webp" width="220" alt="Large text, night mode, and image-loading settings"> |
 
-## 功能
+## Features
 
-| 场景 | 当前支持 |
+| Area | What the app supports |
 | --- | --- |
-| 日报阅读 | 浏览最新一期，按日期加载往期内容。正文支持目录、阅读位置恢复和上一篇／下一篇切换。 |
-| 我的收藏 | 在文章页点星标添加或取消收藏；在收藏页搜索本地记录，或按「收藏」「稍后读」「全部」筛选。 |
-| 离线阅读 | 通过 WorkManager 调度离线同步，网络不可用时回退到已有缓存。 |
-| 阅读设置 | 正文大字号、夜间模式、仅在 Wi-Fi 下加载图片。支持预览、缩放和保存文章图片。 |
-| 分享与链接 | 通过 Android 分享文章标题和链接；已安装印象笔记时可向它发送内容。支持日报文章深链。 |
+| Daily editions | Browse the latest edition and load earlier editions by date. Open the article outline, resume at the last reading position, or move to an adjacent story. |
+| My Favorites | Star or unstar an article. Search local records or filter them by Favorites, Read Later, or All. |
+| Offline reading | WorkManager schedules offline sync. When the network is unavailable, the reader falls back to content already cached on the device. |
+| Reading preferences | Enlarge article text, enable night mode, or load images only on Wi-Fi. Preview, zoom, and save article images. |
+| Sharing and links | Share story titles and links through Android, including to Evernote when installed. The app can open story deep links. |
 
-收藏和阅读状态保存在本机，Android 自动备份已关闭。旧版的稍后读、标签、短评和摘录仍由本地数据库保存；当前界面没有新增稍后读或编辑标签、短评、摘录的入口，也不支持导入、导出或云同步。卸载会删除本地记录。
+Favorites and reading state stay on the device, and Android automatic backup is disabled. The local database retains existing read-later items, tags, notes, and highlights. The current interface has no controls for adding read-later items or editing tags, notes, or highlights. There is no import, export, or cloud sync. Uninstalling the app removes local records.
 
-## 快速开始
+## Quick start
 
-需要 **JDK 21**、**Android SDK Platform 36**、**Build-Tools 35.0.0** 和 **Platform-Tools**。设置 `ANDROID_HOME`，或在仓库根目录的 `local.properties` 里设置 `sdk.dir`。仓库自带 Gradle Wrapper，无需另装 Gradle；Windows 使用 `gradlew.bat`。
+Install **JDK 21**, **Android SDK Platform 36**, **Build-Tools 35.0.0**, and **Platform-Tools**. Set `ANDROID_HOME` or add `sdk.dir` to the repository's ignored `local.properties` file. Use the included Gradle Wrapper; on Windows, use `gradlew.bat`.
 
-在仓库根目录构建调试包，再安装到已连接的设备或模拟器：
+From the repository root, build a Debug APK and install it on a connected device or emulator:
 
 ```bash
 ./gradlew --no-daemon :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-如果同时连接多个设备，用 `adb devices` 查找序列号，并在 `install` 前加 `-s` 和对应序列号。调试构建不需要正式签名密钥。
+If multiple devices are connected, run `adb devices` and pass `-s` with the selected serial before `install`. Debug builds do not require a release signing key.
 
-## 测试与贡献
+## Testing and contributing
 
-| 目标 | 入口 |
+| Goal | Entry point |
 | --- | --- |
-| 验证调试构建、JVM 单测和 Lint | `./scripts/verify-ci.sh` |
-| 在 Android 14 实际执行设备测试 | [GitHub Actions 模拟器检查](https://github.com/cundong/ZhihuPaper/actions/workflows/android-emulator.yml)，手动选择 `feed`（首页专项）或 `all`（全量） |
-| 验证正式发布包 | 配置签名后运行 `./scripts/verify-release.sh`，检查 APK 内容、大小和签名 |
+| Check the Debug build, JVM tests, and lint | `./scripts/verify-ci.sh` |
+| Run device tests on Android 14 | [GitHub Actions emulator checks](https://github.com/cundong/ZhihuPaper/actions/workflows/android-emulator.yml). Run `feed` for homepage checks or `all` for the full device suite. |
+| Verify a signed release | Configure signing and run `./scripts/verify-release.sh` to check APK contents, size, and signature. |
 
-常规 CI 会编译设备测试 APK，不会启动模拟器。贡献者和编码助手可先看[贡献指南](CONTRIBUTING.md)和[项目约定](AGENTS.md)，选择与改动匹配的验证项。
+Standard CI compiles the device-test APK without launching an emulator. See the [contributing guide](CONTRIBUTING.md) and [project instructions](AGENTS.md) for the checks to run before submitting a change.
 
 <details>
-<summary><strong>配置正式签名</strong></summary>
+<summary><strong>Configure release signing</strong></summary>
 
-在仓库外创建 Java 属性文件，填写 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，将环境变量 `ZHIHUPAPER_KEYSTORE_PROPERTIES` 指向该文件。未设置环境变量时，构建先查找根目录下被 Git 忽略的 `keystore.properties`，再查找用户目录下的 `.config/zhihupaper/signing/keystore.properties`。相对的 `storeFile` 路径以属性文件所在目录为准。不要提交密钥、口令或配置文件。
+Create a Java properties file outside the repository with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Set `ZHIHUPAPER_KEYSTORE_PROPERTIES` to its path. If unset, the build checks the ignored root `keystore.properties` file, then `.config/zhihupaper/signing/keystore.properties` under the user's home directory. Relative `storeFile` paths resolve against the properties file's directory. Never commit keys, passwords, or signing configuration.
 
 ```bash
 ./gradlew --no-daemon clean :app:assembleRelease
 ```
 
-产物位于 `app/build/outputs/apk/release/app-release.apk`。发布检查还会验证它不超过 2.75 MiB。
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. The release check also enforces a 2.75 MiB size limit.
 
 </details>
 
-## 工程概览
+## Technical overview
 
-| 领域 | 当前配置 |
+| Area | Current configuration |
 | --- | --- |
-| 构建 | JDK 21，Java 8 源码与字节码，Gradle 8.11.1，Android Gradle Plugin 8.10.1 |
-| Android | 最低 API 21，编译与目标 API 36 |
-| 界面 | AndroidX、Material Components；`:photoview` 为内置的图片缩放模块 |
-| 网络与解析 | OkHttp 4.12.0、Gson 2.13.2、Jsoup 1.21.2 |
-| 图片、后台与数据 | Glide 4.16.0、WorkManager 2.10.0、SQLite（架构版本 9） |
+| Build | JDK 21, Java 8 source and bytecode, Gradle 8.11.1, Android Gradle Plugin 8.10.1 |
+| Android | Minimum API 21, compile and target API 36 |
+| UI | AndroidX and Material Components; `:photoview` is the bundled image-zoom module |
+| Networking and parsing | OkHttp 4.12.0, Gson 2.13.2, Jsoup 1.21.2 |
+| Images, background work, and storage | Glide 4.16.0, WorkManager 2.10.0, SQLite (schema version 9) |
 
-`:app` 包含应用与测试。正文使用本地 HTML 模板和受限 WebView 渲染；应用禁止明文网络流量。正式构建开启 R8 和资源裁剪。
+The `:app` module contains the app and its tests. Articles render in a restricted WebView using a local HTML template. The app disables cleartext network traffic. Release builds enable R8 and resource shrinking.
 
-## 项目边界与许可
+## Scope and license
 
-- **界面语言**：应用界面目前仅提供中文；这个切换入口只切换项目文档。
-- **内容来源**：应用从知乎日报接口获取列表和正文。接口及内容不由本项目控制，服务不可用时只能读取已有缓存。
-- **项目关系**：这是独立开源项目，不是知乎官方客户端，也不代表知乎。
+- **Language:** The app UI is currently available in Chinese only. This switch changes the project documentation, not the app language.
+- **Content:** The app gets its feed and articles from the upstream Zhihu Daily API. This project does not control the service or its content. If the service is unavailable, only previously cached content remains accessible.
+- **Affiliation:** ZhihuPaper is an independent open-source project. It is not an official Zhihu client and is not affiliated with Zhihu.
 
-支持 `http(s)://daily.zhihu.com/story/…` 和 `zhihudaily://story/…`。这些是普通深链，不是 Android 已验证的应用链接。
+Supported forms are `http(s)://daily.zhihu.com/story/…` and `zhihudaily://story/…`. These are regular deep links, not Android Verified App Links.
 
-源代码采用 [Apache 2.0 许可证](LICENSE)。上游接口、文章、图片及相关商标不在该许可范围内。详见[隐私说明](PRIVACY.md)和[第三方声明](THIRD_PARTY_NOTICES.md)。
+Source code is licensed under the [Apache License 2.0](LICENSE). The upstream API, articles, images, and related trademarks are outside that license. See the [privacy notice](PRIVACY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
