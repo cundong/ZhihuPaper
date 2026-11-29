@@ -142,7 +142,9 @@ ANDROID_SERIAL=<serial> ./gradlew --no-daemon :app:connectedDebugAndroidTest
 ./scripts/verify-ci.sh
 ```
 
-GitHub Actions 在 push 和 pull request 时运行同一入口：Debug 构建、JVM 测试、Debug/Release Lint，以及 instrumentation APK 编译；不自动发布，也不等于设备测试已执行。AI 与贡献者请先阅读 [AGENTS.md](AGENTS.md)。
+GitHub Actions 在 push 和 pull request 时运行同一入口：Debug 构建、JVM 测试、Debug/Release Lint，以及 instrumentation APK 编译；不自动发布，也不等于设备测试已执行。开发者和 AI Agent 请参阅 [贡献指南](CONTRIBUTING.md) 和 [AGENTS.md](AGENTS.md)。
+
+需要实际执行设备测试时，在 [Android 14 模拟器检查](https://github.com/cundong/ZhihuPaper/actions/workflows/android-emulator.yml) 中手动选择 `feed`（首页手势和分页）或 `all`（全部设备测试）。不会在普通 PR 上自动运行。
 
 完整本地 Release 门禁：
 
@@ -266,7 +268,9 @@ Run instrumentation tests on a connected emulator or device:
 ANDROID_SERIAL=<serial> ./gradlew --no-daemon :app:connectedDebugAndroidTest
 ```
 
-Local development and GitHub Actions use `./scripts/verify-ci.sh` with JDK 21 pinned in `.java-version`. This builds Debug and instrumentation APKs, runs JVM tests and Debug/Release Lint without release credentials. Instrumentation APK compilation does not execute device tests. Java source/target remains 8; JDK 21 obsolete-target warnings are currently expected. See [AGENTS.md](AGENTS.md) for contribution rules.
+Local development and GitHub Actions use `./scripts/verify-ci.sh` with JDK 21 pinned in `.java-version`. This builds Debug and instrumentation APKs, runs JVM tests and Debug/Release Lint without release credentials. Instrumentation APK compilation does not execute device tests. Java source/target remains 8; JDK 21 obsolete-target warnings are currently expected. See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for setup and contribution rules.
+
+To execute device tests, manually run [Android 14 emulator checks](https://github.com/cundong/ZhihuPaper/actions/workflows/android-emulator.yml) with `feed` (homepage gesture and pagination) or `all` (the full device suite). Ordinary PRs do not start an emulator.
 
 Run the complete local Release gate:
 
