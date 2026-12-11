@@ -8,6 +8,7 @@ import android.os.Bundle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -52,6 +53,9 @@ public class NewsDetailImageActivity extends BaseActivity {
 	protected void onCreate(Bundle savedInstanceState) {
 		
 		super.onCreate(savedInstanceState);
+		// The image preview uses a black backdrop in both themes.
+		WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+				.setAppearanceLightStatusBars(false);
 		permissionRequestPending = savedInstanceState != null
 				&& savedInstanceState.getBoolean("storagePermissionPending");
 
